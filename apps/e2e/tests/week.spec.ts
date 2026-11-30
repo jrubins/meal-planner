@@ -19,6 +19,12 @@ test.describe('week plan', () => {
     await expect(night.getByText(meal.name)).toBeVisible();
     await expect(page.getByText('1 of 7 dinners planned')).toBeVisible();
     await capture('week-planned');
+
+    // The meal's name opens its page (recipe and all), and Back returns to the week.
+    await night.getByRole('link', { name: meal.name }).click();
+    await expect(page.getByRole('heading', { level: 1, name: meal.name })).toBeVisible();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'This week' })).toBeVisible();
   });
 
   test('plans a night with just a note, and clears it', async ({ page }) => {

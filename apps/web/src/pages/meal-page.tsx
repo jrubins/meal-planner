@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router';
 import { cn } from 'cn';
 import {
   ArrowLeft,
@@ -54,6 +54,8 @@ export function MealPage({ mealId }: { mealId: number }) {
   const generatePhoto = useGeneratePhoto();
   const generation = useGeneratingPhoto(mealId);
   const navigate = useNavigate();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   const fileInput = useRef<HTMLInputElement>(null);
   const [selectedPhotoId, setSelectedPhotoId] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
@@ -79,13 +81,26 @@ export function MealPage({ mealId }: { mealId: number }) {
 
   return (
     <div className="space-y-5">
-      <Link
-        to="/meals"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        All meals
-      </Link>
+      {/* Back to wherever the meal was opened from (the week, or the library); straight to
+          the library when the page was opened directly. */}
+      {canGoBack ? (
+        <button
+          type="button"
+          onClick={() => router.history.back()}
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Back
+        </button>
+      ) : (
+        <Link
+          to="/meals"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          All meals
+        </Link>
+      )}
 
       {/* Two columns on wide screens: photos and details (kept in view), then the recipe. */}
       <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8 lg:space-y-0">
