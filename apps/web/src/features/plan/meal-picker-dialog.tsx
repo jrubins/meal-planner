@@ -153,7 +153,7 @@ export function MealPickerDialog({
                 >
                   <MealThumb path={meal.coverPhotoPath} className="size-10" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{meal.name}</span>
+                    <span className="block leading-snug font-medium break-words">{meal.name}</span>
                     <span className="text-muted-foreground block text-xs">
                       {proposed ? 'Already an option' : lastHad(meal.lastEatenOn, today)}
                     </span>
