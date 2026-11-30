@@ -17,7 +17,14 @@ const meta = {
     onChoose: fn(),
     onRemove: fn(),
   },
-  decorators: [(Story) => <ul className="max-w-xl">{Story()}</ul>],
+  // A container like the night card it sits in; `parameters.phone` makes it phone-width.
+  decorators: [
+    (Story, { parameters }) => (
+      <div className={parameters['phone'] ? '@container w-[22rem]' : '@container max-w-2xl'}>
+        <ul>{Story()}</ul>
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof OptionRow>;
 
 export default meta;
@@ -38,3 +45,16 @@ export const NotVoted: Story = {
 export const VotedUp: Story = { args: { option: liked } };
 
 export const Picked: Story = { args: { option: { ...liked, chosen: true } } };
+
+const LONG_NAME = 'Slow-cooker honey garlic chicken thighs with sesame green beans';
+
+/** On a phone-width card a long name wraps in full, with the buttons beneath it. */
+export const LongNameOnPhone: Story = {
+  args: { option: { ...disliked, meal: { ...disliked.meal, name: LONG_NAME } } },
+  parameters: { phone: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(LONG_NAME)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: `Pick ${LONG_NAME}` })).toBeVisible();
+  },
+};

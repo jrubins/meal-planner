@@ -97,7 +97,7 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
               )}
               <div className="min-w-0 flex-1">
                 {dinner.meal ? (
-                  <p className="line-clamp-3 text-base leading-snug font-semibold @xs:line-clamp-2 @xs:text-lg @md:text-xl">
+                  <p className="text-base leading-snug font-semibold break-words @xs:text-lg @md:text-xl">
                     {dinner.meal.name}
                   </p>
                 ) : null}
@@ -170,7 +170,7 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
                   <MealThumb path={suggestion.meal.coverPhotoPath} className="size-12" />
                   <div className="min-w-0 flex-1">
                     <p className="text-muted-foreground text-xs">How about…</p>
-                    <p className="truncate font-semibold">{suggestion.meal.name}</p>
+                    <p className="leading-snug font-semibold break-words">{suggestion.meal.name}</p>
                     <p className="text-muted-foreground text-xs">
                       {lastHad(suggestion.lastEatenOn, today)}
                     </p>

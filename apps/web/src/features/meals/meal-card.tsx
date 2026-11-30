@@ -21,7 +21,7 @@ export function MealCard({ meal, today }: MealCardProps) {
         className="aspect-[4/3] w-full rounded-none transition-transform group-hover:scale-[1.02]"
       />
       <div className="space-y-0.5 p-3">
-        <p className="line-clamp-2 leading-snug font-semibold">{meal.name}</p>
+        <p className="leading-snug font-semibold break-words">{meal.name}</p>
         <p className="text-muted-foreground text-xs">{lastHad(meal.lastEatenOn, today)}</p>
         {meal.tags.length > 0 ? (
           <p className="text-muted-foreground truncate text-xs">{meal.tags.join(' · ')}</p>
