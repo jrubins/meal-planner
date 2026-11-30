@@ -9,6 +9,7 @@ import {
   TODAY,
   VOTING_NIGHT,
 } from '@/test/sample-data';
+import { withRouter } from '@/test/story-router';
 import { NightCard } from './night-card';
 
 const meta = {
@@ -30,14 +31,22 @@ const meta = {
     onProposeSuggestion: fn(),
     onDismissSuggestion: fn(),
   },
-  decorators: [(Story) => <div className="max-w-xl">{Story()}</div>],
+  decorators: [withRouter, (Story) => <div className="max-w-xl">{Story()}</div>],
 } satisfies Meta<typeof NightCard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Tonight, with a meal and a note. */
-export const Planned: Story = {};
+/** Tonight, with a meal and a note. The meal's name opens its page. */
+export const Planned: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: 'Chicken tikka masala' })).toHaveAttribute(
+      'href',
+      '/meals/1',
+    );
+  },
+};
 
 export const NothingPlanned: Story = {
   args: { night: EMPTY_NIGHT },

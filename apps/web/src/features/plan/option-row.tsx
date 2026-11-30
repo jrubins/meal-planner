@@ -1,4 +1,5 @@
 import type { DinnerOption, HouseholdMember, VoteValue } from '@app/shared';
+import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { Check, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -35,7 +36,13 @@ export function OptionRow({ option, me, members, onVote, onChoose, onRemove }: O
       <MealThumb path={option.meal.coverPhotoPath} className="row-span-2 size-9" />
       <div className="min-w-0 self-center @xl:flex-1">
         <p className="text-sm leading-snug font-medium break-words">
-          {option.meal.name}
+          <Link
+            to="/meals/$mealId"
+            params={{ mealId: option.meal.id }}
+            className="underline-offset-4 hover:underline"
+          >
+            {option.meal.name}
+          </Link>
           {option.chosen ? <span className="sr-only"> (chosen)</span> : null}
         </p>
         {others.length > 0 ? (

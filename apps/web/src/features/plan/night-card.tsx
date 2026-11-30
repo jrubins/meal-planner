@@ -1,4 +1,5 @@
 import type { HouseholdMember, Night, Suggestion, VoteValue } from '@app/shared';
+import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ListPlus, NotebookPen, Shuffle, Sparkles, UtensilsCrossed, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -81,10 +82,20 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
           {dinner ? (
             <div className="flex flex-col gap-3 @xs:flex-row @xs:items-center @xs:gap-4">
               {dinner.meal ? (
-                <MealThumb
-                  path={dinner.meal.coverPhotoPath}
-                  className="aspect-[4/3] w-full @xs:aspect-auto @xs:size-20 @3xl:size-16"
-                />
+                // The photo opens the meal too; the name is the link keyboards and screen
+                // readers use, so this one is skipped by both.
+                <Link
+                  to="/meals/$mealId"
+                  params={{ mealId: dinner.meal.id }}
+                  tabIndex={-1}
+                  aria-hidden
+                  className="shrink-0"
+                >
+                  <MealThumb
+                    path={dinner.meal.coverPhotoPath}
+                    className="aspect-[4/3] w-full @xs:aspect-auto @xs:size-20 @3xl:size-16"
+                  />
+                </Link>
               ) : (
                 // A night with only a note ("eating out"): a note icon where the photo goes,
                 // so rows still line up. Very narrow cards skip it.
@@ -98,7 +109,13 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
               <div className="min-w-0 flex-1">
                 {dinner.meal ? (
                   <p className="text-base leading-snug font-semibold break-words @xs:text-lg @md:text-xl">
-                    {dinner.meal.name}
+                    <Link
+                      to="/meals/$mealId"
+                      params={{ mealId: dinner.meal.id }}
+                      className="decoration-2 underline-offset-4 hover:underline"
+                    >
+                      {dinner.meal.name}
+                    </Link>
                   </p>
                 ) : null}
                 {dinner.note ? (
@@ -170,7 +187,15 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
                   <MealThumb path={suggestion.meal.coverPhotoPath} className="size-12" />
                   <div className="min-w-0 flex-1">
                     <p className="text-muted-foreground text-xs">How about…</p>
-                    <p className="leading-snug font-semibold break-words">{suggestion.meal.name}</p>
+                    <p className="leading-snug font-semibold break-words">
+                      <Link
+                        to="/meals/$mealId"
+                        params={{ mealId: suggestion.meal.id }}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {suggestion.meal.name}
+                      </Link>
+                    </p>
                     <p className="text-muted-foreground text-xs">
                       {lastHad(suggestion.lastEatenOn, today)}
                     </p>
