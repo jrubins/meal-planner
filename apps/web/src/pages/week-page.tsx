@@ -12,6 +12,7 @@ import {
   useAddOptions,
   useChooseOption,
   useClearDinner,
+  useLogCookTime,
   useRemoveOption,
   useSetDinner,
   useShuffleWeek,
@@ -39,6 +40,7 @@ export function WeekPage({ date }: WeekPageProps) {
 
   const setDinner = useSetDinner();
   const clearDinner = useClearDinner();
+  const logCookTime = useLogCookTime();
   const addOptions = useAddOptions();
   const removeOption = useRemoveOption();
   const vote = useVote();
@@ -162,6 +164,7 @@ export function WeekPage({ date }: WeekPageProps) {
               dismiss(night.date);
             }}
             onDismissSuggestion={() => dismiss(night.date)}
+            onLogCookTime={(minutes) => logCookTime.mutateAsync({ date: night.date, minutes })}
           />
         ))}
       </div>

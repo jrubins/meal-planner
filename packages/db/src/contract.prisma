@@ -85,6 +85,9 @@ model Dinner {
   mealId          Int?
   meal            Meal?              @relation(fields: [mealId], references: [id], onDelete: SetNull)
   note            String?
+  // How long cooking it took, in minutes, once the night has come (null: not logged).
+  // Averaged per meal; changing the night's meal clears it.
+  cookMinutes     Int?
   updatedByUserId String
   createdAt       DateTime           @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt

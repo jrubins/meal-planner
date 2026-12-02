@@ -14,7 +14,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MealThumb } from '@/features/meals/meal-thumb';
-import { lastHad } from '@/lib/format';
+import { lastHad, minutesLabel } from '@/lib/format';
+import { withinTime } from '@/features/meals/cook-time';
+import { TimeFilter } from '@/features/meals/time-filter';
 
 export type PickerMode = 'dinner' | 'options';
 
@@ -53,6 +55,7 @@ export function MealPickerDialog({
   onCreateMeal,
 }: MealPickerDialogProps) {
   const [query, setQuery] = useState('');
+  const [maxMinutes, setMaxMinutes] = useState<number | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,15 +65,17 @@ export function MealPickerDialog({
   const needle = query.trim().toLowerCase();
   const shown = meals.filter(
     (meal) =>
-      !needle ||
-      meal.name.toLowerCase().includes(needle) ||
-      meal.tags.some((tag) => tag.includes(needle)),
+      withinTime(meal, maxMinutes) &&
+      (!needle ||
+        meal.name.toLowerCase().includes(needle) ||
+        meal.tags.some((tag) => tag.includes(needle))),
   );
   const exactMatch = meals.some((meal) => meal.name.toLowerCase() === needle);
 
   const close = () => {
     onOpenChange(false);
     setQuery('');
+    setMaxMinutes(null);
     setSelected([]);
     setNote('');
   };
@@ -132,6 +137,7 @@ export function MealPickerDialog({
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
+        <TimeFilter value={maxMinutes} onChange={setMaxMinutes} />
 
         <ul className="-mx-2 min-h-0 flex-1 space-y-1 overflow-y-auto" aria-label="Meals">
           {shown.map((meal) => {
@@ -156,6 +162,7 @@ export function MealPickerDialog({
                     <span className="block leading-snug font-medium break-words">{meal.name}</span>
                     <span className="text-muted-foreground block text-xs">
                       {proposed ? 'Already an option' : lastHad(meal.lastEatenOn, today)}
+                      {meal.cookTime ? ` · ~${minutesLabel(meal.cookTime.averageMinutes)}` : ''}
                     </span>
                   </span>
                   {isSelected ? <Check className="size-4" aria-hidden /> : null}
@@ -165,7 +172,9 @@ export function MealPickerDialog({
           })}
           {shown.length === 0 && !needle ? (
             <li className="text-muted-foreground px-2 py-4 text-sm">
-              No meals yet. Type a name to add one.
+              {maxMinutes !== null
+                ? 'No meals with a logged time that quick yet.'
+                : 'No meals yet. Type a name to add one.'}
             </li>
           ) : null}
         </ul>

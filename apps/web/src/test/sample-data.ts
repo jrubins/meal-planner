@@ -21,6 +21,7 @@ export function sampleMeal(id: number, name: string, overrides: Partial<Meal> = 
     photos: [],
     lastEatenOn: null,
     timesEaten: 0,
+    cookTime: null,
     createdAt: '2026-11-01T12:00:00.000Z',
     ...overrides,
   };
@@ -29,10 +30,14 @@ export function sampleMeal(id: number, name: string, overrides: Partial<Meal> = 
 export const TIKKA = sampleMeal(1, 'Chicken tikka masala', {
   tags: ['indian', 'chicken'],
   lastEatenOn: '2026-11-10',
+  timesEaten: 3,
+  cookTime: { averageMinutes: 50, fewestMinutes: 40, mostMinutes: 65, timesLogged: 3 },
 });
 export const TACOS = sampleMeal(2, 'Fish tacos', {
   tags: ['mexican', 'quick'],
   lastEatenOn: '2026-10-30',
+  timesEaten: 2,
+  cookTime: { averageMinutes: 25, fewestMinutes: 20, mostMinutes: 30, timesLogged: 2 },
 });
 export const RISOTTO = sampleMeal(3, 'Mushroom risotto', { tags: ['vegetarian'] });
 export const CURRY = sampleMeal(4, 'Thai green curry', {
@@ -50,7 +55,7 @@ const summary = (meal: Meal) => ({
 
 export const PLANNED_NIGHT: Night = {
   date: TODAY,
-  dinner: { date: TODAY, meal: summary(TIKKA), note: 'Make extra for lunch' },
+  dinner: { date: TODAY, meal: summary(TIKKA), note: 'Make extra for lunch', cookMinutes: null },
   options: [],
 };
 

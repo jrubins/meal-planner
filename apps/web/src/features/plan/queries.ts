@@ -2,6 +2,7 @@ import {
   NightSchema,
   ShuffleWeekResultSchema,
   WeekSchema,
+  type LogCookTime,
   type SetDinner,
   type Vote,
 } from '@app/shared';
@@ -31,6 +32,15 @@ function usePlanMutation<T, R>(request: (input: T) => Promise<R>) {
 export const useSetDinner = () =>
   usePlanMutation(({ date, ...input }: SetDinner & { date: string }) =>
     apiRequest(`/plan/nights/${date}/dinner`, NightSchema, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+  );
+
+/** Logs how long the night's meal took (null removes it); meals' averages update too. */
+export const useLogCookTime = () =>
+  usePlanMutation(({ date, ...input }: LogCookTime & { date: string }) =>
+    apiRequest(`/plan/nights/${date}/cook-time`, NightSchema, {
       method: 'PUT',
       body: JSON.stringify(input),
     }),

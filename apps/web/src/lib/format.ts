@@ -46,3 +46,11 @@ export function memberName(
 export function lastHad(date: string | null, today: string): string {
   return date ? `Last had ${lastEaten(date, today)}` : 'Not had yet';
 }
+
+/** "45 min", "1 hr", "1 hr 15 min". */
+export function minutesLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
+}

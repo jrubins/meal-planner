@@ -11,6 +11,7 @@ import {
   PhotoContentTypeSchema,
   PhotoKindSchema,
   RecipeReadStatusSchema,
+  type CookTime,
   type CreateMeal,
   type ListMealsQuery,
   type Meal,
@@ -52,7 +53,30 @@ type MealRow = {
   createdAt: Date;
 };
 
-type History = { lastEatenOn: string | null; timesEaten: number };
+type History = {
+  lastEatenOn: string | null;
+  timesEaten: number;
+  /** Cook times logged on those nights, in minutes. */
+  cookMinutes: number[];
+};
+
+const NO_HISTORY: History = { lastEatenOn: null, timesEaten: 0, cookMinutes: [] };
+
+/** A meal's cook-time stats from its logged times, or null when none are logged. */
+function cookTime(history: History | undefined): CookTime | null {
+  const times = history?.cookMinutes ?? [];
+  if (times.length === 0) return null;
+  return {
+    averageMinutes: Math.round(times.reduce((sum, t) => sum + t, 0) / times.length),
+    fewestMinutes: Math.min(...times),
+    mostMinutes: Math.max(...times),
+    timesLogged: times.length,
+  };
+}
+
+/** Whether a meal usually takes at most `maxMinutes` (never, with no time logged). */
+const quickEnough = (history: History | undefined, maxMinutes: number | undefined) =>
+  maxMinutes === undefined || (cookTime(history)?.averageMinutes ?? Infinity) <= maxMinutes;
 
 const photoPath = (photo: StoredPhoto) => `/meals/${photo.mealId}/photos/${photo.id}`;
 
@@ -197,20 +221,24 @@ export function createMealsService(
     return meal;
   }
 
-  /** When each meal was last the dinner, and how often, counting nights up to today. */
+  /**
+   * When each meal was last the dinner, how often, and the cook times logged, counting
+   * nights up to today.
+   */
   async function histories(householdId: number, today: string): Promise<Map<number, History>> {
     const dinners = await db.orm.public.Dinner.where({ householdId })
       .where((d) => d.date.lte(today))
       .where((d) => d.mealId.isNotNull())
-      .select('mealId', 'date')
+      .select('mealId', 'date', 'cookMinutes')
       .limit(20_000)
       .all();
     const result = new Map<number, History>();
-    for (const { mealId, date } of dinners) {
+    for (const { mealId, date, cookMinutes } of dinners) {
       if (mealId === null) continue;
-      const entry = result.get(mealId) ?? { lastEatenOn: null, timesEaten: 0 };
+      const entry = result.get(mealId) ?? { lastEatenOn: null, timesEaten: 0, cookMinutes: [] };
       entry.timesEaten += 1;
       if (!entry.lastEatenOn || date > entry.lastEatenOn) entry.lastEatenOn = date;
+      if (cookMinutes !== null) entry.cookMinutes.push(cookMinutes);
       result.set(mealId, entry);
     }
     return result;
@@ -248,6 +276,7 @@ export function createMealsService(
       photos: mealPhotos,
       lastEatenOn: history?.lastEatenOn ?? null,
       timesEaten: history?.timesEaten ?? 0,
+      cookTime: cookTime(history),
       createdAt: meal.createdAt.toISOString(),
     };
   }
@@ -277,7 +306,11 @@ export function createMealsService(
     async list(userId: string, query: ListMealsQuery = {}): Promise<Meal[]> {
       const household = await households.context(userId);
       const meals = (await rows(household.id)).filter((meal) => matches(meal, query));
-      return fullMeals(household.id, household.today, meals);
+      const full = await fullMeals(household.id, household.today, meals);
+      const { maxMinutes } = query;
+      return maxMinutes === undefined
+        ? full
+        : full.filter((meal) => meal.cookTime && meal.cookTime.averageMinutes <= maxMinutes);
     },
 
     async get(userId: string, id: number): Promise<Meal> {
@@ -514,6 +547,8 @@ export function createMealsService(
       userId: string,
       count: number,
       skip: ReadonlySet<number> = new Set(),
+      /** Only meals that usually take at most this many minutes. */
+      maxMinutes?: number,
     ): Promise<Suggestion[]> {
       const household = await households.context(userId);
       const [meals, history] = await Promise.all([
@@ -521,9 +556,9 @@ export function createMealsService(
         histories(household.id, household.today),
       ]);
       const candidates = meals
-        .filter((meal) => !skip.has(meal.id))
+        .filter((meal) => !skip.has(meal.id) && quickEnough(history.get(meal.id), maxMinutes))
         .map((meal) => {
-          const entry = history.get(meal.id) ?? { lastEatenOn: null, timesEaten: 0 };
+          const entry = history.get(meal.id) ?? NO_HISTORY;
           return { item: { meal, entry }, weight: suggestionWeight(entry, household.today) };
         });
       const picked = weightedSample(candidates, count);
@@ -535,6 +570,7 @@ export function createMealsService(
         meal: toSummary(meal, byMeal.get(meal.id)),
         lastEatenOn: entry.lastEatenOn,
         timesEaten: entry.timesEaten,
+        averageCookMinutes: cookTime(entry)?.averageMinutes ?? null,
       }));
     },
   };

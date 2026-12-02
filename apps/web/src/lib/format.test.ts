@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lastEaten, memberName, monthDay, weekdayName, weekRange } from './format';
+import { lastEaten, memberName, monthDay, weekdayName, weekRange, minutesLabel } from './format';
 
 describe('date formatting', () => {
   it('formats a night without shifting it by time zone', () => {
@@ -23,5 +23,14 @@ describe('date formatting', () => {
     expect(memberName({ userId: 'a', displayName: 'Sam' }, 'b')).toBe('Sam');
     expect(memberName({ userId: 'a', displayName: null }, 'a')).toBe('You');
     expect(memberName({ userId: 'b', displayName: null }, 'a')).toBe('Partner');
+  });
+});
+
+describe('minutesLabel', () => {
+  it('reads like a recipe time', () => {
+    expect(minutesLabel(45)).toBe('45 min');
+    expect(minutesLabel(60)).toBe('1 hr');
+    expect(minutesLabel(75)).toBe('1 hr 15 min');
+    expect(minutesLabel(120)).toBe('2 hr');
   });
 });

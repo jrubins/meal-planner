@@ -30,6 +30,7 @@ const meta = {
     onUseSuggestion: fn(),
     onProposeSuggestion: fn(),
     onDismissSuggestion: fn(),
+    onLogCookTime: fn(async () => {}),
   },
   decorators: [withRouter, (Story) => <div className="max-w-xl">{Story()}</div>],
 } satisfies Meta<typeof NightCard>;
@@ -79,7 +80,12 @@ export const Chosen: Story = {
   args: {
     night: {
       ...VOTING_NIGHT,
-      dinner: { date: VOTING_NIGHT.date, meal: VOTING_NIGHT.options[0]?.meal ?? null, note: null },
+      dinner: {
+        date: VOTING_NIGHT.date,
+        meal: VOTING_NIGHT.options[0]?.meal ?? null,
+        note: null,
+        cookMinutes: null,
+      },
       options: VOTING_NIGHT.options.map((option, i) => ({ ...option, chosen: i === 0 })),
     },
   },
@@ -92,11 +98,12 @@ export const WithSuggestion: Story = {
       meal: { id: 4, name: 'Thai green curry', tags: [], coverPhotoPath: null },
       lastEatenOn: CURRY.lastEatenOn,
       timesEaten: 2,
+      averageCookMinutes: 35,
     },
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Last had 3 days ago')).toBeInTheDocument();
+    await expect(canvas.getByText('Last had 3 days ago · usually 35 min')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Plan it' }));
     await expect(args.onUseSuggestion).toHaveBeenCalled();
   },
@@ -124,7 +131,12 @@ export const NoteOnly: Story = {
   args: {
     night: {
       ...PLANNED_NIGHT,
-      dinner: { date: PLANNED_NIGHT.date, meal: null, note: 'Pizza night out with friends' },
+      dinner: {
+        date: PLANNED_NIGHT.date,
+        meal: null,
+        note: 'Pizza night out with friends',
+        cookMinutes: null,
+      },
     },
   },
 };
@@ -165,5 +177,53 @@ export const Narrow: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Shuffle a meal for Wednesday' }));
     await expect(args.onShuffle).toHaveBeenCalled();
     await expect(canvas.getByRole('button', { name: 'Pick Fish tacos' })).toBeVisible();
+  },
+};
+
+/** Tonight's dinner: log how long it took, from a common time or exact minutes. */
+export const LogCookTime: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'How long did it take? Log Tuesday’s cook time' }),
+    );
+    // The dialog renders outside the story's root.
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: '45 min' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save time' }));
+    await expect(args.onLogCookTime).toHaveBeenCalledWith(45);
+  },
+};
+
+/** A time logged already shows on the card, and can be changed or removed. */
+export const CookTimeLogged: Story = {
+  args: {
+    night: {
+      ...PLANNED_NIGHT,
+      dinner: PLANNED_NIGHT.dinner && { ...PLANNED_NIGHT.dinner, cookMinutes: 75 },
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /Took 1 hr 15 min/ }));
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    await expect(dialog.getByLabelText('Or exactly, in minutes')).toHaveValue(75);
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove time' }));
+    await expect(args.onLogCookTime).toHaveBeenCalledWith(null);
+  },
+};
+
+/** A night still to come: nothing to log yet. */
+export const NotCookedYet: Story = {
+  args: {
+    night: {
+      ...PLANNED_NIGHT,
+      date: '2026-11-26',
+      dinner: PLANNED_NIGHT.dinner && { ...PLANNED_NIGHT.dinner, date: '2026-11-26' },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('button', { name: /how long/i })).not.toBeInTheDocument();
   },
 };
