@@ -1,6 +1,6 @@
 import type { Meal } from '@app/shared';
 import { Link } from '@tanstack/react-router';
-import { lastHad } from '@/lib/format';
+import { lastHad, minutesLabel } from '@/lib/format';
 import { MealThumb } from './meal-thumb';
 
 interface MealCardProps {
@@ -22,7 +22,10 @@ export function MealCard({ meal, today }: MealCardProps) {
       />
       <div className="space-y-0.5 p-3">
         <p className="leading-snug font-semibold break-words">{meal.name}</p>
-        <p className="text-muted-foreground text-xs">{lastHad(meal.lastEatenOn, today)}</p>
+        <p className="text-muted-foreground text-xs">
+          {lastHad(meal.lastEatenOn, today)}
+          {meal.cookTime ? ` · ~${minutesLabel(meal.cookTime.averageMinutes)}` : ''}
+        </p>
         {meal.tags.length > 0 ? (
           <p className="text-muted-foreground truncate text-xs">{meal.tags.join(' · ')}</p>
         ) : null}

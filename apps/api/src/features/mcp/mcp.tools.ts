@@ -3,9 +3,11 @@ import {
   CreateMealSchema,
   HouseholdSchema,
   ListMealsQuerySchema,
+  LogCookTimeSchema,
   MealPhotoSchema,
   MealSchema,
   NightSchema,
+  SuggestMealsQuerySchema,
   ShuffleWeekResultSchema,
   SuggestionSchema,
   UpdateHouseholdSchema,
@@ -35,6 +37,7 @@ const INSTRUCTIONS = `Dinner planner for a household (usually a couple) who plan
 - Meals can be referred to by mealId or by exact name (mealName, case-insensitive). A meal must exist before it is planned: if a name is not found, offer to create it with create_meal.
 - For inspiration, suggest_meals favours meals not eaten recently and skips ones already in the week; shuffle_week adds suggested options to every empty night for the household to vote on.
 - A meal can carry its recipe, structured: title, servings, prep and cook times, ingredients (section, amount as written, item, note, excluded), steps and notes. Ingredients marked excluded are ones this household always leaves out: leave them off shopping lists. When adjustedSteps is set and its leftOut matches the excluded ingredients, those are the steps they cook from; adjust_recipe_steps rewrites them after exclusions change. It is read automatically from recipe photos uploaded in the web app, or set with create_meal / update_meal. Use get_meal to answer questions about ingredients or steps, and to build shopping lists for the week. Keep amounts as written ("2 tbsp", "a pinch").
+- Cook times: after a night's dinner, log how long it took with log_cook_time when the user mentions it ("took us an hour"). Each meal's cookTime is the average (and fewest/most minutes) of its logged times. When the household is short on time or wants something quick, use maxMinutes on list_meals or suggest_meals (meals without a logged time are left out of those, so mention any that may be quick but have no time yet).
 - Photos (of the dish or of its recipe) are uploaded in the web app, not here. A meal with no photo of the dish can get an AI-generated picture with generate_meal_photo, but only when the user asks for one: each picture is a paid request.`;
 
 const mealRef = {
@@ -152,6 +155,18 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
   );
 
   server.registerTool(
+    'log_cook_time',
+    {
+      title: 'Log cook time',
+      description:
+        "Record how long a night's meal took to cook, in minutes (prep and cooking), once that night has come. These times build each meal's cookTime (average, fewest, most). Pass minutes: null to remove a logged time.",
+      inputSchema: z.object({ date: CalendarDateSchema, ...LogCookTimeSchema.shape }),
+      outputSchema: NightSchema,
+    },
+    async ({ date, minutes }) => json(await plan.logCookTime(userId, date, { minutes })),
+  );
+
+  server.registerTool(
     'clear_dinner',
     {
       title: 'Clear dinner',
@@ -241,13 +256,19 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
           .max(100)
           .optional()
           .describe('Meals not to suggest, e.g. ones just turned down'),
+        maxMinutes: SuggestMealsQuerySchema.shape.maxMinutes,
       }),
       outputSchema: z.object({ suggestions: SuggestionSchema.array() }),
       annotations: { readOnlyHint: true },
     },
-    async ({ count, date, excludeMealIds }) =>
+    async ({ count, date, excludeMealIds, maxMinutes }) =>
       json({
-        suggestions: await plan.suggest(userId, { count, date, exclude: excludeMealIds }),
+        suggestions: await plan.suggest(userId, {
+          count,
+          date,
+          exclude: excludeMealIds,
+          maxMinutes,
+        }),
       }),
   );
 
@@ -274,7 +295,7 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
     {
       title: 'List meals',
       description:
-        "The household's meal library, alphabetical, with tags, notes, recipe links and when each was last eaten. Optionally search (q) or filter by tag.",
+        "The household's meal library, alphabetical, with tags, notes, recipe links, when each was last eaten and how long it usually takes (cookTime). Optionally search (q), filter by tag, or keep only quick meals (maxMinutes).",
       inputSchema: ListMealsQuerySchema,
       outputSchema: z.object({ meals: MealSchema.array() }),
       annotations: { readOnlyHint: true },

@@ -16,6 +16,8 @@ import { Label } from '@/components/ui/label';
 import { householdQueryOptions } from '@/features/household/queries';
 import { MealCard } from '@/features/meals/meal-card';
 import { MealForm } from '@/features/meals/meal-form';
+import { withinTime } from '@/features/meals/cook-time';
+import { TimeFilter } from '@/features/meals/time-filter';
 import type { NewMealPhotos } from '@/features/meals/new-meal-photos';
 import {
   mealsQueryOptions,
@@ -36,6 +38,7 @@ export function MealsPage() {
   const [partlySaved, setPartlySaved] = useState<{ mealId: number; failed: number } | null>(null);
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState<string | null>(null);
+  const [maxMinutes, setMaxMinutes] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
 
   const tags = [...new Set(meals.flatMap((meal) => meal.tags))].sort();
@@ -43,6 +46,7 @@ export function MealsPage() {
   const shown = meals.filter(
     (meal) =>
       (!tag || meal.tags.includes(tag)) &&
+      withinTime(meal, maxMinutes) &&
       (!needle ||
         [meal.name, meal.description ?? '', ...meal.tags].some((text) =>
           text.toLowerCase().includes(needle),
@@ -119,6 +123,7 @@ export function MealsPage() {
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
+          <TimeFilter value={maxMinutes} onChange={setMaxMinutes} />
           {tags.length > 0 ? (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by tag">
               {tags.map((name) => (
@@ -150,7 +155,12 @@ export function MealsPage() {
           </p>
         </div>
       ) : shown.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No meals match.</p>
+        <p className="text-muted-foreground text-sm">
+          No meals match.
+          {maxMinutes !== null
+            ? ' Only meals with a logged cook time count: log one on the week after you cook it.'
+            : ''}
+        </p>
       ) : (
         <ul
           className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"

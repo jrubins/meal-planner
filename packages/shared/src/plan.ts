@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CalendarDateSchema } from './dates.ts';
 import { HouseholdMemberSchema } from './household.ts';
-import { MealSummarySchema } from './meals.ts';
+import { CookMinutesSchema, MealSummarySchema } from './meals.ts';
 
 // The weekly plan: one chosen dinner per night, plus options proposed for a night that each
 // member votes on with a thumbs up or down.
@@ -30,6 +30,8 @@ export const DinnerSchema = z.object({
   date: CalendarDateSchema,
   meal: MealSummarySchema.nullable(),
   note: z.string().nullable(),
+  /** How long cooking it took, in minutes, if logged. */
+  cookMinutes: z.number().int().nullable(),
 });
 export type Dinner = z.infer<typeof DinnerSchema>;
 
@@ -74,6 +76,14 @@ export const SetDinnerSchema = z
     message: 'Choose a meal or write a note',
   });
 export type SetDinner = z.infer<typeof SetDinnerSchema>;
+
+/** PUT /plan/nights/:date/cook-time: how long the night's meal took; null removes it. */
+export const LogCookTimeSchema = z.object({
+  minutes: CookMinutesSchema.nullable().describe(
+    'How long cooking the meal took, in minutes (prep and cooking). Null removes the logged time',
+  ),
+});
+export type LogCookTime = z.infer<typeof LogCookTimeSchema>;
 
 export const AddOptionsSchema = z.object({
   date: CalendarDateSchema,

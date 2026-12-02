@@ -40,6 +40,36 @@ export const MealPhotoSchema = z.object({
 });
 export type MealPhoto = z.infer<typeof MealPhotoSchema>;
 
+/**
+ * How long a meal takes, from the times logged on nights it was cooked (rounded to whole
+ * minutes). Null on a meal until a time has been logged.
+ */
+export const CookTimeSchema = z.object({
+  averageMinutes: z.number().int(),
+  fewestMinutes: z.number().int(),
+  mostMinutes: z.number().int(),
+  timesLogged: z.number().int(),
+});
+export type CookTime = z.infer<typeof CookTimeSchema>;
+
+/** Minutes it took to cook a dinner: from 1 minute to 10 hours. */
+export const CookMinutesSchema = z
+  .number()
+  .int('Whole minutes')
+  .min(1, 'At least 1 minute')
+  .max(600, 'At most 10 hours');
+
+/** Only meals that usually take at most this long (meals with no time logged are left out). */
+const maxMinutes = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(600)
+  .optional()
+  .describe(
+    'Only meals whose average logged cook time is at most this many minutes (meals with no time logged are left out)',
+  );
+
 /** A meal as plans show it: enough to render a card. */
 export const MealSummarySchema = z.object({
   id: z.number().int(),
@@ -67,6 +97,8 @@ export const MealSchema = MealSummarySchema.extend({
   lastEatenOn: CalendarDateSchema.nullable(),
   /** Nights (up to today) this meal was the dinner. */
   timesEaten: z.number().int(),
+  /** How long it usually takes, from logged cook times; null until one is logged. */
+  cookTime: CookTimeSchema.nullable(),
   createdAt: z.iso.datetime(),
 });
 export type Meal = z.infer<typeof MealSchema>;
@@ -122,6 +154,7 @@ export const UploadPhotoQuerySchema = z.object({
 export const ListMealsQuerySchema = z.object({
   q: z.string().trim().max(100).optional().describe('Matches meal names, descriptions and tags'),
   tag: z.string().trim().toLowerCase().max(30).optional().describe('Only meals with this tag'),
+  maxMinutes,
 });
 export type ListMealsQuery = z.infer<typeof ListMealsQuerySchema>;
 
@@ -129,6 +162,8 @@ export const SuggestionSchema = z.object({
   meal: MealSummarySchema,
   lastEatenOn: CalendarDateSchema.nullable(),
   timesEaten: z.number().int(),
+  /** Average logged cook time in minutes, or null when none is logged. */
+  averageCookMinutes: z.number().int().nullable(),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
 
@@ -142,5 +177,6 @@ export const SuggestMealsQuerySchema = z.object({
     .transform((value) => (Array.isArray(value) ? value : [value]))
     .optional()
     .describe('Meal IDs not to suggest (e.g. ones just rejected)'),
+  maxMinutes,
 });
 export type SuggestMealsQuery = z.infer<typeof SuggestMealsQuerySchema>;

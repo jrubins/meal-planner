@@ -4,6 +4,7 @@ import {
   weekDates,
   type AddOptions,
   type DinnerOption,
+  type LogCookTime,
   type MealSummary,
   type Night,
   type SetDinner,
@@ -60,7 +61,9 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
       const nightOptions = options.filter((o) => o.date === date);
       return {
         date,
-        dinner: dinner ? { date, meal: meal(dinner.mealId), note: dinner.note } : null,
+        dinner: dinner
+          ? { date, meal: meal(dinner.mealId), note: dinner.note, cookMinutes: dinner.cookMinutes }
+          : null,
         options: nightOptions.flatMap((o): DinnerOption[] => {
           const optionMeal = meal(o.mealId);
           if (!optionMeal) return [];
@@ -133,7 +136,11 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
     };
     const existing = await Dinners.where({ householdId: household.id, date }).first();
     if (existing) {
-      await Dinners.where({ id: existing.id }).update(values);
+      // A logged cook time belongs to the meal it was logged for.
+      const mealChanged = existing.mealId !== values.mealId;
+      await Dinners.where({ id: existing.id }).update(
+        mealChanged ? { ...values, cookMinutes: null } : values,
+      );
     } else {
       await Dinners.create({ householdId: household.id, date, ...values });
     }
@@ -151,6 +158,30 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
     },
 
     setDinner,
+
+    /**
+     * Records how long the night's meal took to cook (null removes it). Only for a night that
+     * has come and has a meal: the times are averaged per meal.
+     */
+    async logCookTime(userId: string, date: string, { minutes }: LogCookTime): Promise<Night> {
+      const household = await households.context(userId);
+      if (date > household.today) {
+        throw new HttpError(400, 'not_yet', 'Log the time once you’ve cooked it');
+      }
+      const dinner = await Dinners.where({ householdId: household.id, date }).first();
+      if (!dinner || dinner.mealId === null) {
+        throw new HttpError(400, 'no_meal', 'Plan a meal for this night first');
+      }
+      await Dinners.where({ id: dinner.id }).update({
+        cookMinutes: minutes,
+        updatedByUserId: userId,
+      });
+      Sentry.metrics.count(
+        minutes === null ? 'plan.cook_time_removed' : 'plan.cook_time_logged',
+        1,
+      );
+      return night(household, date);
+    },
 
     async clearDinner(userId: string, date: string): Promise<Night> {
       const household = await households.context(userId);
@@ -213,7 +244,7 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
       const planned = await week(household, userId, query.date);
       const skip = mealsIn(planned);
       for (const id of query.exclude ?? []) skip.add(id);
-      return meals.suggest(userId, query.count, skip);
+      return meals.suggest(userId, query.count, skip, query.maxMinutes);
     },
 
     /**

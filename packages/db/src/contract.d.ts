@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'2a84debc6917cb874ce4e912fda7f3c5d6002cd3334484c3a3b1100b6aad580a'>;
+  StorageHashBase<'4ed002d1f3993ac1c40f58ca1442a789ef36c504e681652b5c56da03147b2355'>;
 export type ExecutionHash =
   ExecutionHashBase<'167c022c16f97340aaa8aafd1d91434c1f662492b5aabc3baac56449a88f756d'>;
 export type ProfileHash =
@@ -310,6 +310,7 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type public_Dinner = {
+    cookMinutes: FieldOutputTypes['public']['Dinner']['cookMinutes'];
     createdAt: FieldOutputTypes['public']['Dinner']['createdAt'];
     date: FieldOutputTypes['public']['Dinner']['date'];
     householdId: FieldOutputTypes['public']['Dinner']['householdId'];
@@ -428,6 +429,12 @@ type ContractBase = Omit<
           readonly table: {
             readonly Dinner: {
               columns: {
+                readonly cookMinutes: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -1022,6 +1029,10 @@ type ContractBase = Omit<
         readonly models: {
           readonly Dinner: {
             readonly fields: {
+              readonly cookMinutes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1078,6 +1089,7 @@ type ContractBase = Omit<
               readonly table: 'Dinner';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly cookMinutes: { readonly column: 'cookMinutes' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly date: { readonly column: 'date' };
                 readonly householdId: { readonly column: 'householdId' };

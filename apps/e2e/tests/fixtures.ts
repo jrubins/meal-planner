@@ -75,7 +75,8 @@ export const test = base.extend<Fixtures & Options>({
     mkdirSync(dir, { recursive: true });
     await use(async (name: string) => {
       const file = path.join(dir, `${name}.png`);
-      await page.screenshot({ path: file, fullPage: true });
+      // Transitions finish first, so a screenshot taken right after a click shows the new state.
+      await page.screenshot({ path: file, fullPage: true, animations: 'disabled' });
       await testInfo.attach(name, { path: file, contentType: 'image/png' });
     });
   },

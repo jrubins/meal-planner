@@ -39,6 +39,13 @@
         "models": {
           "Dinner": {
             "fields": {
+              "cookMinutes": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -122,6 +129,9 @@
             },
             "storage": {
               "fields": {
+                "cookMinutes": {
+                  "column": "cookMinutes"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -874,6 +884,11 @@
           "table": {
             "Dinner": {
               "columns": {
+                "cookMinutes": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -1569,7 +1584,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2a84debc6917cb874ce4e912fda7f3c5d6002cd3334484c3a3b1100b6aad580a"
+    "storageHash": "4ed002d1f3993ac1c40f58ca1442a789ef36c504e681652b5c56da03147b2355"
   },
   "execution": {
     "executionHash": "167c022c16f97340aaa8aafd1d91434c1f662492b5aabc3baac56449a88f756d",

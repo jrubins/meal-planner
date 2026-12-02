@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { ApiErrorSchema, MealSchema, NightSchema, WeekSchema } from '@app/shared';
+import { ApiErrorSchema, HouseholdSchema, MealSchema, NightSchema, WeekSchema } from '@app/shared';
 import express from 'express';
 import { pino } from 'pino';
 import { pinoHttp } from 'pino-http';
@@ -56,6 +56,7 @@ describe('MCP endpoint', () => {
         'create_meal',
         'adjust_recipe_steps',
         'generate_meal_photo',
+        'log_cook_time',
       ]),
     );
     expect(client.getInstructions()).toContain('YYYY-MM-DD');
@@ -115,6 +116,34 @@ describe('MCP endpoint', () => {
     await client.close();
   });
 
+  it('logs how long a dinner took, then finds quick meals', async () => {
+    const client = await connect(uniqueUserId());
+    const { today } = HouseholdSchema.parse(
+      (await client.callTool({ name: 'get_household', arguments: {} })).structuredContent,
+    );
+    const name = unique('Stir fry');
+    await client.callTool({ name: 'create_meal', arguments: { name } });
+    await client.callTool({ name: 'plan_dinner', arguments: { date: today, mealName: name } });
+
+    const night = NightSchema.parse(
+      (await client.callTool({ name: 'log_cook_time', arguments: { date: today, minutes: 25 } }))
+        .structuredContent,
+    );
+    expect(night.dinner?.cookMinutes).toBe(25);
+
+    const { meals } = z
+      .object({ meals: MealSchema.array() })
+      .parse(
+        (await client.callTool({ name: 'list_meals', arguments: { maxMinutes: 30 } }))
+          .structuredContent,
+      );
+    expect(meals.find((meal) => meal.name === name)?.cookTime).toMatchObject({
+      averageMinutes: 25,
+      timesLogged: 1,
+    });
+    await client.close();
+  });
+
   it('plans a dinner by name or as a note, and explains an unknown meal', async () => {
     const client = await connect(uniqueUserId());
     const name = unique('Curry');
@@ -138,7 +167,12 @@ describe('MCP endpoint', () => {
         })
       ).structuredContent,
     );
-    expect(note.dinner).toEqual({ date: '2026-06-02', meal: null, note: 'Eating out' });
+    expect(note.dinner).toEqual({
+      date: '2026-06-02',
+      meal: null,
+      note: 'Eating out',
+      cookMinutes: null,
+    });
 
     const missing = await client.callTool({
       name: 'plan_dinner',
