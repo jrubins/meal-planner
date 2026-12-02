@@ -40,26 +40,36 @@ export const MealPhotoSchema = z.object({
 });
 export type MealPhoto = z.infer<typeof MealPhotoSchema>;
 
-/**
- * How long a meal takes, from the times logged on nights it was cooked (rounded to whole
- * minutes). Null on a meal until a time has been logged.
- */
-export const CookTimeSchema = z.object({
+/** One kind of time (prep or cooking) across the nights it was logged, in whole minutes. */
+export const TimeStatSchema = z.object({
   averageMinutes: z.number().int(),
   fewestMinutes: z.number().int(),
   mostMinutes: z.number().int(),
   timesLogged: z.number().int(),
 });
-export type CookTime = z.infer<typeof CookTimeSchema>;
+export type TimeStat = z.infer<typeof TimeStatSchema>;
 
-/** Minutes it took to cook a dinner: from 1 minute to 10 hours. */
-export const CookMinutesSchema = z
+/**
+ * How long a meal takes, from the times logged on nights it was made: prep and cooking
+ * separately, and their usual total (the two averages added). Null on a meal until a time
+ * has been logged.
+ */
+export const MealTimingSchema = z.object({
+  prep: TimeStatSchema.nullable(),
+  cooking: TimeStatSchema.nullable(),
+  /** Average prep plus average cooking (whichever are logged). */
+  totalMinutes: z.number().int(),
+});
+export type MealTiming = z.infer<typeof MealTimingSchema>;
+
+/** Minutes of prep or cooking for one dinner: from 0 (none) to 10 hours. */
+export const MinutesSchema = z
   .number()
   .int('Whole minutes')
-  .min(1, 'At least 1 minute')
+  .min(0, 'Can’t be negative')
   .max(600, 'At most 10 hours');
 
-/** Only meals that usually take at most this long (meals with no time logged are left out). */
+/** Only meals that usually take at most this long in total (no time logged: left out). */
 const maxMinutes = z.coerce
   .number()
   .int()
@@ -67,7 +77,7 @@ const maxMinutes = z.coerce
   .max(600)
   .optional()
   .describe(
-    'Only meals whose average logged cook time is at most this many minutes (meals with no time logged are left out)',
+    'Only meals whose usual total time (prep plus cooking) is at most this many minutes (meals with no time logged are left out)',
   );
 
 /** A meal as plans show it: enough to render a card. */
@@ -97,8 +107,8 @@ export const MealSchema = MealSummarySchema.extend({
   lastEatenOn: CalendarDateSchema.nullable(),
   /** Nights (up to today) this meal was the dinner. */
   timesEaten: z.number().int(),
-  /** How long it usually takes, from logged cook times; null until one is logged. */
-  cookTime: CookTimeSchema.nullable(),
+  /** How long it usually takes (prep, cooking, total), from logged times; null until logged. */
+  timing: MealTimingSchema.nullable(),
   createdAt: z.iso.datetime(),
 });
 export type Meal = z.infer<typeof MealSchema>;
@@ -162,8 +172,8 @@ export const SuggestionSchema = z.object({
   meal: MealSummarySchema,
   lastEatenOn: CalendarDateSchema.nullable(),
   timesEaten: z.number().int(),
-  /** Average logged cook time in minutes, or null when none is logged. */
-  averageCookMinutes: z.number().int().nullable(),
+  /** Usual total time (prep plus cooking) in minutes, or null when none is logged. */
+  usualMinutes: z.number().int().nullable(),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
 

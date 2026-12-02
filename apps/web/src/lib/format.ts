@@ -54,3 +54,17 @@ export function minutesLabel(minutes: number): string {
   const rest = minutes % 60;
   return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
 }
+
+/** "Prep 15 min · Cook 30 min", "No prep · Cook 20 min", "Cook 30 min"; "" when neither. */
+export function dinnerTimesLabel(prepMinutes: number | null, cookMinutes: number | null): string {
+  return [
+    prepMinutes === null
+      ? null
+      : prepMinutes === 0
+        ? 'No prep'
+        : `Prep ${minutesLabel(prepMinutes)}`,
+    cookMinutes === null ? null : `Cook ${minutesLabel(cookMinutes)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}

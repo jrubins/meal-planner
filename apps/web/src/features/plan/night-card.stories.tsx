@@ -30,7 +30,7 @@ const meta = {
     onUseSuggestion: fn(),
     onProposeSuggestion: fn(),
     onDismissSuggestion: fn(),
-    onLogCookTime: fn(async () => {}),
+    onLogTimes: fn(async () => {}),
   },
   decorators: [withRouter, (Story) => <div className="max-w-xl">{Story()}</div>],
 } satisfies Meta<typeof NightCard>;
@@ -84,6 +84,7 @@ export const Chosen: Story = {
         date: VOTING_NIGHT.date,
         meal: VOTING_NIGHT.options[0]?.meal ?? null,
         note: null,
+        prepMinutes: null,
         cookMinutes: null,
       },
       options: VOTING_NIGHT.options.map((option, i) => ({ ...option, chosen: i === 0 })),
@@ -98,7 +99,7 @@ export const WithSuggestion: Story = {
       meal: { id: 4, name: 'Thai green curry', tags: [], coverPhotoPath: null },
       lastEatenOn: CURRY.lastEatenOn,
       timesEaten: 2,
-      averageCookMinutes: 35,
+      usualMinutes: 35,
     },
   },
   play: async ({ canvasElement, args }) => {
@@ -135,6 +136,7 @@ export const NoteOnly: Story = {
         date: PLANNED_NIGHT.date,
         meal: null,
         note: 'Pizza night out with friends',
+        prepMinutes: null,
         cookMinutes: null,
       },
     },
@@ -180,36 +182,55 @@ export const Narrow: Story = {
   },
 };
 
-/** Tonight's dinner: log how long it took, from a common time or exact minutes. */
-export const LogCookTime: Story = {
+/** Tonight's dinner: log prep and cooking separately, from common times or exact minutes. */
+export const LogTimes: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole('button', { name: 'How long did it take? Log Tuesday’s cook time' }),
+      canvas.getByRole('button', { name: 'How long did it take? Log Tuesday’s times' }),
     );
     // The dialog renders outside the story's root.
     const dialog = within(await within(document.body).findByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: '45 min' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Save time' }));
-    await expect(args.onLogCookTime).toHaveBeenCalledWith(45);
+    await userEvent.click(dialog.getByRole('button', { name: 'Prep: 15 min' }));
+    await userEvent.type(dialog.getByLabelText('Cooking minutes'), '35');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save times' }));
+    await expect(args.onLogTimes).toHaveBeenCalledWith({ prepMinutes: 15, cookMinutes: 35 });
   },
 };
 
-/** A time logged already shows on the card, and can be changed or removed. */
-export const CookTimeLogged: Story = {
+/** Only the cooking time is known: prep stays unlogged. */
+export const LogCookingOnly: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /How long did it take\?/ }));
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    // Nothing entered yet: asks for at least one time.
+    await userEvent.click(dialog.getByRole('button', { name: 'Save times' }));
+    await expect(dialog.getByRole('alert')).toHaveTextContent(
+      'prep time, the cooking time, or both',
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Cooking: 30 min' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save times' }));
+    await expect(args.onLogTimes).toHaveBeenCalledWith({ prepMinutes: null, cookMinutes: 30 });
+  },
+};
+
+/** Times logged already show on the card, and can be changed or removed. */
+export const TimesLogged: Story = {
   args: {
     night: {
       ...PLANNED_NIGHT,
-      dinner: PLANNED_NIGHT.dinner && { ...PLANNED_NIGHT.dinner, cookMinutes: 75 },
+      dinner: PLANNED_NIGHT.dinner && { ...PLANNED_NIGHT.dinner, prepMinutes: 20, cookMinutes: 75 },
     },
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /Took 1 hr 15 min/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /Prep 20 min · Cook 1 hr 15 min/ }));
     const dialog = within(await within(document.body).findByRole('dialog'));
-    await expect(dialog.getByLabelText('Or exactly, in minutes')).toHaveValue(75);
-    await userEvent.click(dialog.getByRole('button', { name: 'Remove time' }));
-    await expect(args.onLogCookTime).toHaveBeenCalledWith(null);
+    await expect(dialog.getByLabelText('Prep minutes')).toHaveValue(20);
+    await expect(dialog.getByLabelText('Cooking minutes')).toHaveValue(75);
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove times' }));
+    await expect(args.onLogTimes).toHaveBeenCalledWith({ prepMinutes: null, cookMinutes: null });
   },
 };
 

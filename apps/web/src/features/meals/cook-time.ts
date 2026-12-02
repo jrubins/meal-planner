@@ -1,7 +1,7 @@
-/** Whether a meal usually takes at most `limit` minutes (any meal, without a limit). */
+/** Whether a meal usually takes at most `limit` minutes in all (any meal, without a limit). */
 export function withinTime(
-  meal: { cookTime: { averageMinutes: number } | null },
+  meal: { timing: { totalMinutes: number } | null },
   limit: number | null,
 ): boolean {
-  return limit === null || (meal.cookTime !== null && meal.cookTime.averageMinutes <= limit);
+  return limit === null || (meal.timing !== null && meal.timing.totalMinutes <= limit);
 }

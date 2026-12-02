@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { withinTime } from './cook-time';
 
-const meal = (averageMinutes: number | null) => ({
-  cookTime:
-    averageMinutes === null
-      ? null
-      : {
-          averageMinutes,
-          fewestMinutes: averageMinutes,
-          mostMinutes: averageMinutes,
-          timesLogged: 1,
-        },
+const meal = (totalMinutes: number | null) => ({
+  timing: totalMinutes === null ? null : { totalMinutes },
 });
 
 describe('withinTime', () => {
