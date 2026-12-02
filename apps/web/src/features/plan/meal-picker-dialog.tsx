@@ -162,7 +162,7 @@ export function MealPickerDialog({
                     <span className="block leading-snug font-medium break-words">{meal.name}</span>
                     <span className="text-muted-foreground block text-xs">
                       {proposed ? 'Already an option' : lastHad(meal.lastEatenOn, today)}
-                      {meal.cookTime ? ` · ~${minutesLabel(meal.cookTime.averageMinutes)}` : ''}
+                      {meal.timing ? ` · ~${minutesLabel(meal.timing.totalMinutes)}` : ''}
                     </span>
                   </span>
                   {isSelected ? <Check className="size-4" aria-hidden /> : null}

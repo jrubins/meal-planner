@@ -56,7 +56,7 @@ describe('MCP endpoint', () => {
         'create_meal',
         'adjust_recipe_steps',
         'generate_meal_photo',
-        'log_cook_time',
+        'log_dinner_times',
       ]),
     );
     expect(client.getInstructions()).toContain('YYYY-MM-DD');
@@ -116,7 +116,7 @@ describe('MCP endpoint', () => {
     await client.close();
   });
 
-  it('logs how long a dinner took, then finds quick meals', async () => {
+  it('logs a dinner’s prep and cooking times, then finds quick meals', async () => {
     const client = await connect(uniqueUserId());
     const { today } = HouseholdSchema.parse(
       (await client.callTool({ name: 'get_household', arguments: {} })).structuredContent,
@@ -126,10 +126,14 @@ describe('MCP endpoint', () => {
     await client.callTool({ name: 'plan_dinner', arguments: { date: today, mealName: name } });
 
     const night = NightSchema.parse(
-      (await client.callTool({ name: 'log_cook_time', arguments: { date: today, minutes: 25 } }))
-        .structuredContent,
+      (
+        await client.callTool({
+          name: 'log_dinner_times',
+          arguments: { date: today, prepMinutes: 10, cookMinutes: 15 },
+        })
+      ).structuredContent,
     );
-    expect(night.dinner?.cookMinutes).toBe(25);
+    expect(night.dinner).toMatchObject({ prepMinutes: 10, cookMinutes: 15 });
 
     const { meals } = z
       .object({ meals: MealSchema.array() })
@@ -137,9 +141,10 @@ describe('MCP endpoint', () => {
         (await client.callTool({ name: 'list_meals', arguments: { maxMinutes: 30 } }))
           .structuredContent,
       );
-    expect(meals.find((meal) => meal.name === name)?.cookTime).toMatchObject({
-      averageMinutes: 25,
-      timesLogged: 1,
+    expect(meals.find((meal) => meal.name === name)?.timing).toMatchObject({
+      prep: { averageMinutes: 10 },
+      cooking: { averageMinutes: 15 },
+      totalMinutes: 25,
     });
     await client.close();
   });
@@ -171,6 +176,7 @@ describe('MCP endpoint', () => {
       date: '2026-06-02',
       meal: null,
       note: 'Eating out',
+      prepMinutes: null,
       cookMinutes: null,
     });
 

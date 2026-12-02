@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { lastEaten, memberName, monthDay, weekdayName, weekRange, minutesLabel } from './format';
+import {
+  lastEaten,
+  memberName,
+  monthDay,
+  weekdayName,
+  weekRange,
+  minutesLabel,
+  dinnerTimesLabel,
+} from './format';
 
 describe('date formatting', () => {
   it('formats a night without shifting it by time zone', () => {
@@ -32,5 +40,15 @@ describe('minutesLabel', () => {
     expect(minutesLabel(60)).toBe('1 hr');
     expect(minutesLabel(75)).toBe('1 hr 15 min');
     expect(minutesLabel(120)).toBe('2 hr');
+  });
+});
+
+describe('dinnerTimesLabel', () => {
+  it('names the times that are logged', () => {
+    expect(dinnerTimesLabel(15, 30)).toBe('Prep 15 min · Cook 30 min');
+    expect(dinnerTimesLabel(0, 20)).toBe('No prep · Cook 20 min');
+    expect(dinnerTimesLabel(null, 90)).toBe('Cook 1 hr 30 min');
+    expect(dinnerTimesLabel(10, null)).toBe('Prep 10 min');
+    expect(dinnerTimesLabel(null, null)).toBe('');
   });
 });

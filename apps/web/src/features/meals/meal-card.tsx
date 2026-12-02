@@ -24,7 +24,7 @@ export function MealCard({ meal, today }: MealCardProps) {
         <p className="leading-snug font-semibold break-words">{meal.name}</p>
         <p className="text-muted-foreground text-xs">
           {lastHad(meal.lastEatenOn, today)}
-          {meal.cookTime ? ` · ~${minutesLabel(meal.cookTime.averageMinutes)}` : ''}
+          {meal.timing ? ` · ~${minutesLabel(meal.timing.totalMinutes)}` : ''}
         </p>
         {meal.tags.length > 0 ? (
           <p className="text-muted-foreground truncate text-xs">{meal.tags.join(' · ')}</p>

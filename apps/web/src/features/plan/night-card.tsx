@@ -1,12 +1,12 @@
-import type { HouseholdMember, Night, Suggestion, VoteValue } from '@app/shared';
+import type { HouseholdMember, LogDinnerTimes, Night, Suggestion, VoteValue } from '@app/shared';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ListPlus, NotebookPen, Shuffle, Sparkles, Timer, UtensilsCrossed, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { MealThumb } from '@/features/meals/meal-thumb';
-import { lastHad, minutesLabel, monthDay, weekdayName } from '@/lib/format';
-import { CookTimeDialog } from './cook-time-dialog';
+import { dinnerTimesLabel, lastHad, minutesLabel, monthDay, weekdayName } from '@/lib/format';
+import { DinnerTimesDialog } from './dinner-times-dialog';
 import { OptionRow } from './option-row';
 
 export interface NightActions {
@@ -20,8 +20,8 @@ export interface NightActions {
   onUseSuggestion: () => void;
   onProposeSuggestion: () => void;
   onDismissSuggestion: () => void;
-  /** Logs how long the night's meal took (null removes it). */
-  onLogCookTime: (minutes: number | null) => Promise<unknown>;
+  /** Logs the night's prep and cooking times (null removes one). */
+  onLogTimes: (times: Required<LogDinnerTimes>) => Promise<unknown>;
 }
 
 interface NightCardProps extends NightActions {
@@ -50,6 +50,7 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
   const [loggingTime, setLoggingTime] = useState(false);
   // Once the night has come, a meal's cook time can be logged.
   const canLogTime = Boolean(dinner?.meal) && night.date <= today;
+  const logged = dinner !== null && (dinner.prepMinutes !== null || dinner.cookMinutes !== null);
 
   return (
     <section
@@ -143,23 +144,20 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
                 ) : null}
                 {canLogTime ? (
                   <Button
-                    variant={dinner.cookMinutes === null ? 'outline' : 'ghost'}
+                    variant={logged ? 'ghost' : 'outline'}
                     size="sm"
-                    className={cn(
-                      'mt-2 h-7 px-2 text-xs',
-                      dinner.cookMinutes !== null && 'text-muted-foreground -ml-2',
-                    )}
+                    className={cn('mt-2 h-7 px-2 text-xs', logged && 'text-muted-foreground -ml-2')}
                     aria-label={
-                      dinner.cookMinutes === null
-                        ? `How long did it take? Log ${weekdayName(night.date)}’s cook time`
-                        : `Took ${minutesLabel(dinner.cookMinutes)}: change ${weekdayName(night.date)}’s cook time`
+                      logged
+                        ? `${dinnerTimesLabel(dinner.prepMinutes, dinner.cookMinutes)}: change ${weekdayName(night.date)}’s times`
+                        : `How long did it take? Log ${weekdayName(night.date)}’s times`
                     }
                     onClick={() => setLoggingTime(true)}
                   >
                     <Timer />
-                    {dinner.cookMinutes === null
-                      ? 'How long did it take?'
-                      : `Took ${minutesLabel(dinner.cookMinutes)}`}
+                    {logged
+                      ? dinnerTimesLabel(dinner.prepMinutes, dinner.cookMinutes)
+                      : 'How long did it take?'}
                   </Button>
                 ) : null}
               </div>
@@ -226,8 +224,8 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
                     </p>
                     <p className="text-muted-foreground text-xs">
                       {lastHad(suggestion.lastEatenOn, today)}
-                      {suggestion.averageCookMinutes !== null
-                        ? ` · usually ${minutesLabel(suggestion.averageCookMinutes)}`
+                      {suggestion.usualMinutes !== null
+                        ? ` · usually ${minutesLabel(suggestion.usualMinutes)}`
                         : ''}
                     </p>
                   </div>
@@ -321,13 +319,14 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
         </div>
       </div>
       {canLogTime && dinner?.meal ? (
-        <CookTimeDialog
+        <DinnerTimesDialog
           open={loggingTime}
           onOpenChange={setLoggingTime}
           mealName={dinner.meal.name}
           nightLabel={weekdayName(night.date)}
-          minutes={dinner.cookMinutes}
-          onSave={actions.onLogCookTime}
+          prepMinutes={dinner.prepMinutes}
+          cookMinutes={dinner.cookMinutes}
+          onSave={actions.onLogTimes}
         />
       ) : null}
     </section>

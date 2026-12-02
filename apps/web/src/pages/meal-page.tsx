@@ -8,7 +8,6 @@ import {
   LoaderCircle,
   Pencil,
   Sparkles,
-  Timer,
   Trash2,
   X,
 } from 'lucide-react';
@@ -26,6 +25,7 @@ import {
 import { householdQueryOptions } from '@/features/household/queries';
 import { MealForm } from '@/features/meals/meal-form';
 import { MealThumb } from '@/features/meals/meal-thumb';
+import { MealTimingSummary } from '@/features/meals/meal-timing';
 import {
   mealQueryOptions,
   useDeleteMeal,
@@ -40,7 +40,7 @@ import {
 import { RecipeEditor } from '@/features/meals/recipe-editor';
 import { RecipeSection } from '@/features/meals/recipe-section';
 import { ApiRequestError, apiUrl } from '@/lib/api';
-import { lastEaten, minutesLabel, monthDay } from '@/lib/format';
+import { lastEaten, monthDay } from '@/lib/format';
 import { resizeImage } from '@/lib/resize-image';
 
 export function MealPage({ mealId }: { mealId: number }) {
@@ -255,39 +255,7 @@ export function MealPage({ mealId }: { mealId: number }) {
                   ? 'Not had yet'
                   : `Had ${meal.timesEaten === 1 ? 'once' : `${meal.timesEaten} times`}, last ${lastEaten(meal.lastEatenOn, household.today)}${meal.lastEatenOn ? ` (${monthDay(meal.lastEatenOn)})` : ''}`}
               </p>
-              {meal.cookTime ? (
-                <p className="mt-1 flex items-start gap-1.5 text-sm">
-                  <Timer className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span>
-                    Usually about{' '}
-                    <span className="font-medium">
-                      {minutesLabel(meal.cookTime.averageMinutes)}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {meal.cookTime.timesLogged > 1 ? (
-                        <>
-                          {' ('}
-                          <span className="whitespace-nowrap">
-                            {minutesLabel(meal.cookTime.fewestMinutes)}
-                          </span>
-                          {' – '}
-                          <span className="whitespace-nowrap">
-                            {minutesLabel(meal.cookTime.mostMinutes)}
-                          </span>
-                          {` · logged ${meal.cookTime.timesLogged} times)`}
-                        </>
-                      ) : (
-                        ' (logged once)'
-                      )}
-                    </span>
-                  </span>
-                </p>
-              ) : meal.timesEaten > 0 ? (
-                <p className="text-muted-foreground mt-1 flex items-start gap-1.5 text-sm">
-                  <Timer className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  No cook time yet: log one on the week after you make it.
-                </p>
-              ) : null}
+              <MealTimingSummary timing={meal.timing} timesEaten={meal.timesEaten} />
             </div>
             <div className="flex shrink-0 gap-1">
               <Button variant="outline" size="sm" onClick={() => setEditing(true)}>

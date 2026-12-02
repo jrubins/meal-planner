@@ -29,11 +29,12 @@ options you're deciding between, and your meal library with photos.
   gpt-image-2.5-flare at low quality). Settings: `IMAGE_PROVIDER` (`openai` or `gemini`),
   `IMAGE_MODEL`, `IMAGE_QUALITY` and `IMAGE_API_KEY`
   (`apps/api/src/features/meals/image-generator.ts`).
-- **Cook times:** once a night has come, **How long did it take?** on the week logs how long its
-  meal took (one tap for common times, or exact minutes). Each meal shows its usual time
-  (average, with the fewest and most minutes), and the Meals page and the meal picker can
-  narrow to quick meals (**Up to 30 min**, **45 min**, **1 hr**). In chat, `log_cook_time`
-  records a time, and `list_meals` / `suggest_meals` take `maxMinutes`.
+- **Prep and cooking times:** once a night has come, **How long did it take?** on the week logs
+  its meal's prep and cooking times separately (either or both; one tap for common times, or
+  exact minutes). Each meal shows its usual total, and prep and cooking with their ranges. The
+  Meals page and the meal picker can narrow to quick meals by usual total (**Up to 30 min**,
+  **45 min**, **1 hr**). In chat, `log_dinner_times` records times, and `list_meals` /
+  `suggest_meals` take `maxMinutes`.
 - **Inspiration:** suggestions favour meals you haven't had for a while and skip ones already in
   the week. **Shuffle** suggests one meal for a night; **Fill empty nights** adds two options to
   every unplanned night, ready to vote on.

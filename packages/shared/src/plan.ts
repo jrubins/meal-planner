@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CalendarDateSchema } from './dates.ts';
 import { HouseholdMemberSchema } from './household.ts';
-import { CookMinutesSchema, MealSummarySchema } from './meals.ts';
+import { MealSummarySchema, MinutesSchema } from './meals.ts';
 
 // The weekly plan: one chosen dinner per night, plus options proposed for a night that each
 // member votes on with a thumbs up or down.
@@ -30,7 +30,9 @@ export const DinnerSchema = z.object({
   date: CalendarDateSchema,
   meal: MealSummarySchema.nullable(),
   note: z.string().nullable(),
-  /** How long cooking it took, in minutes, if logged. */
+  /** How long prep took, in minutes, if logged. */
+  prepMinutes: z.number().int().nullable(),
+  /** How long cooking took, in minutes, if logged. */
   cookMinutes: z.number().int().nullable(),
 });
 export type Dinner = z.infer<typeof DinnerSchema>;
@@ -77,13 +79,23 @@ export const SetDinnerSchema = z
   });
 export type SetDinner = z.infer<typeof SetDinnerSchema>;
 
-/** PUT /plan/nights/:date/cook-time: how long the night's meal took; null removes it. */
-export const LogCookTimeSchema = z.object({
-  minutes: CookMinutesSchema.nullable().describe(
-    'How long cooking the meal took, in minutes (prep and cooking). Null removes the logged time',
-  ),
-});
-export type LogCookTime = z.infer<typeof LogCookTimeSchema>;
+/**
+ * PUT /plan/nights/:date/times: how long the night's meal took. Give prep, cooking or both;
+ * a field left out keeps its logged time, and null removes it.
+ */
+export const LogDinnerTimesSchema = z
+  .object({
+    prepMinutes: MinutesSchema.nullable()
+      .optional()
+      .describe('Prep time in minutes: chopping, marinating, getting ready. Null removes it'),
+    cookMinutes: MinutesSchema.nullable()
+      .optional()
+      .describe('Cooking time in minutes: on the stove or in the oven. Null removes it'),
+  })
+  .refine((value) => value.prepMinutes !== undefined || value.cookMinutes !== undefined, {
+    message: 'Give prep or cooking minutes',
+  });
+export type LogDinnerTimes = z.infer<typeof LogDinnerTimesSchema>;
 
 export const AddOptionsSchema = z.object({
   date: CalendarDateSchema,

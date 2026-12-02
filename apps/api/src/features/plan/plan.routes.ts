@@ -2,7 +2,7 @@ import { Router } from 'express';
 import {
   AddOptionsSchema,
   DateParamsSchema,
-  LogCookTimeSchema,
+  LogDinnerTimesSchema,
   OptionIdParamsSchema,
   SetDinnerSchema,
   ShuffleWeekSchema,
@@ -46,10 +46,10 @@ export function planRouter(plan: PlanService): Router {
     res.json(await plan.clearDinner(currentUserId(req), date));
   });
 
-  router.put('/nights/:date/cook-time', async (req, res) => {
+  router.put('/nights/:date/times', async (req, res) => {
     const { date } = validate(DateParamsSchema, req.params);
-    const input = validate(LogCookTimeSchema, req.body);
-    res.json(await plan.logCookTime(currentUserId(req), date, input));
+    const input = validate(LogDinnerTimesSchema, req.body);
+    res.json(await plan.logTimes(currentUserId(req), date, input));
   });
 
   router.post('/options', async (req, res) => {

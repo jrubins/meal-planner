@@ -4,7 +4,7 @@ import {
   weekDates,
   type AddOptions,
   type DinnerOption,
-  type LogCookTime,
+  type LogDinnerTimes,
   type MealSummary,
   type Night,
   type SetDinner,
@@ -62,7 +62,13 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
       return {
         date,
         dinner: dinner
-          ? { date, meal: meal(dinner.mealId), note: dinner.note, cookMinutes: dinner.cookMinutes }
+          ? {
+              date,
+              meal: meal(dinner.mealId),
+              note: dinner.note,
+              prepMinutes: dinner.prepMinutes,
+              cookMinutes: dinner.cookMinutes,
+            }
           : null,
         options: nightOptions.flatMap((o): DinnerOption[] => {
           const optionMeal = meal(o.mealId);
@@ -136,10 +142,10 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
     };
     const existing = await Dinners.where({ householdId: household.id, date }).first();
     if (existing) {
-      // A logged cook time belongs to the meal it was logged for.
+      // Logged times belong to the meal they were logged for.
       const mealChanged = existing.mealId !== values.mealId;
       await Dinners.where({ id: existing.id }).update(
-        mealChanged ? { ...values, cookMinutes: null } : values,
+        mealChanged ? { ...values, prepMinutes: null, cookMinutes: null } : values,
       );
     } else {
       await Dinners.create({ householdId: household.id, date, ...values });
@@ -160,10 +166,19 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
     setDinner,
 
     /**
-     * Records how long the night's meal took to cook (null removes it). Only for a night that
-     * has come and has a meal: the times are averaged per meal.
+     * Records how long the night's meal took: prep, cooking or both (a field left out keeps
+     * its time; null removes it). Only for a night that has come and has a meal: the times
+     * are averaged per meal.
      */
-    async logCookTime(userId: string, date: string, { minutes }: LogCookTime): Promise<Night> {
+    async logTimes(userId: string, date: string, times: LogDinnerTimes): Promise<Night> {
+      const changes = Object.fromEntries(
+        Object.entries({ prepMinutes: times.prepMinutes, cookMinutes: times.cookMinutes }).filter(
+          ([, value]) => value !== undefined,
+        ),
+      );
+      if (Object.keys(changes).length === 0) {
+        throw new HttpError(400, 'no_times', 'Give prep or cooking minutes');
+      }
       const household = await households.context(userId);
       if (date > household.today) {
         throw new HttpError(400, 'not_yet', 'Log the time once you’ve cooked it');
@@ -172,14 +187,8 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
       if (!dinner || dinner.mealId === null) {
         throw new HttpError(400, 'no_meal', 'Plan a meal for this night first');
       }
-      await Dinners.where({ id: dinner.id }).update({
-        cookMinutes: minutes,
-        updatedByUserId: userId,
-      });
-      Sentry.metrics.count(
-        minutes === null ? 'plan.cook_time_removed' : 'plan.cook_time_logged',
-        1,
-      );
+      await Dinners.where({ id: dinner.id }).update({ ...changes, updatedByUserId: userId });
+      Sentry.metrics.count('plan.times_logged', 1);
       return night(household, date);
     },
 
