@@ -55,22 +55,25 @@ test.describe('week plan', () => {
         await partner.post('/plan/options', { data: { date, mealIds: [tacos.id, curry.id] } })
       ).json(),
     );
-    await partner.put(`/plan/options/${proposed.options[0]?.id}/vote`, { data: { vote: 'up' } });
+    await partner.put(`/plan/options/${proposed.options[0]?.id}/vote`, { data: { vote: 'yum' } });
     await partner.dispose();
 
     await page.goto('/');
     const night = page.getByRole('region', { name: 'Thursday' });
     await expect(night.getByText('Not decided yet')).toBeVisible();
-    // Sam's vote shows by name.
-    await expect(night.getByRole('listitem').filter({ hasText: tacos.name })).toContainText('Sam');
+    // Sam's vote shows by name, with Sam's face.
+    const tacosRow = night.getByRole('listitem').filter({ hasText: tacos.name });
+    await expect(tacosRow).toContainText('Sam');
+    await expect(tacosRow.getByRole('img', { name: 'yum' })).toBeVisible();
 
-    const up = night.getByRole('button', { name: `Thumbs up for ${tacos.name}` });
-    await up.click();
-    await expect(up).toHaveAttribute('aria-pressed', 'true');
-    await night.getByRole('button', { name: `Thumbs down for ${curry.name}` }).click();
-    await expect(
-      night.getByRole('button', { name: `Thumbs down for ${curry.name}` }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    const yum = night.getByRole('button', { name: `Yum for ${tacos.name}` });
+    await yum.click();
+    await expect(yum).toHaveAttribute('aria-pressed', 'true');
+    const yuck = night.getByRole('button', { name: `Yuck for ${curry.name}` });
+    await yuck.click();
+    await expect(yuck).toHaveAttribute('aria-pressed', 'true');
+    // Most wanted first: two yums for the tacos, a yuck for the curry.
+    await expect(night.getByRole('listitem').first()).toContainText(tacos.name);
     await capture('week-voting');
 
     await night.getByRole('button', { name: `Pick ${tacos.name}` }).click();

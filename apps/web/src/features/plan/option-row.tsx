@@ -1,7 +1,7 @@
 import type { DinnerOption, HouseholdMember, VoteValue } from '@app/shared';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { Check, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MealThumb } from '@/features/meals/meal-thumb';
 import { memberName } from '@/lib/format';
@@ -15,7 +15,17 @@ interface OptionRowProps {
   onRemove: () => void;
 }
 
-/** One proposed meal for a night: everyone's votes, my thumbs up/down, and pick/remove. */
+/** The three votes: their face, name, and how the button looks when it's mine. */
+const FACE = {
+  yum: { emoji: '😋', label: 'Yum', pressed: 'bg-vote-up/15 hover:bg-vote-up/25' },
+  meh: { emoji: '😐', label: 'Meh', pressed: 'bg-secondary hover:bg-secondary' },
+  yuck: { emoji: '🤢', label: 'Yuck', pressed: 'bg-vote-down/15 hover:bg-vote-down/25' },
+} satisfies Record<VoteValue, { emoji: string; label: string; pressed: string }>;
+
+/** Button order, best to worst. */
+const FACES = (['yum', 'meh', 'yuck'] as const).map((value) => ({ value, ...FACE[value] }));
+
+/** One proposed meal for a night: everyone's votes, my yum / meh / yuck, and pick/remove. */
 export function OptionRow({ option, me, members, onVote, onChoose, onRemove }: OptionRowProps) {
   const myVote = option.votes.find((v) => v.userId === me)?.value;
   const others = option.votes.filter((v) => v.userId !== me);
@@ -50,44 +60,33 @@ export function OptionRow({ option, me, members, onVote, onChoose, onRemove }: O
             {others.map((vote) => (
               <span key={vote.userId} className="inline-flex items-center gap-1">
                 {name(vote.userId)}
-                {vote.value === 'up' ? (
-                  <ThumbsUp className="text-vote-up size-3" aria-label="likes it" />
-                ) : (
-                  <ThumbsDown className="text-vote-down size-3" aria-label="doesn’t" />
-                )}
+                <span role="img" aria-label={FACE[vote.value].label.toLowerCase()}>
+                  {FACE[vote.value].emoji}
+                </span>
               </span>
             ))}
           </p>
         ) : null}
       </div>
       <div className="col-start-2 -ml-2 flex items-center gap-0.5 @xl:ml-auto @xl:shrink-0">
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn(
-            'size-8',
-            myVote === 'up' && 'bg-vote-up/15 text-vote-up hover:bg-vote-up/25 hover:text-vote-up',
-          )}
-          aria-label={`Thumbs up for ${option.meal.name}`}
-          aria-pressed={myVote === 'up'}
-          onClick={() => onVote(myVote === 'up' ? 'none' : 'up')}
-        >
-          <ThumbsUp className={cn(myVote === 'up' && 'fill-current')} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn(
-            'size-8',
-            myVote === 'down' &&
-              'bg-vote-down/15 text-vote-down hover:bg-vote-down/25 hover:text-vote-down',
-          )}
-          aria-label={`Thumbs down for ${option.meal.name}`}
-          aria-pressed={myVote === 'down'}
-          onClick={() => onVote(myVote === 'down' ? 'none' : 'down')}
-        >
-          <ThumbsDown className={cn(myVote === 'down' && 'fill-current')} />
-        </Button>
+        {FACES.map(({ value, emoji, label, pressed }) => (
+          <Button
+            key={value}
+            variant="ghost"
+            size="icon"
+            className={cn(
+              'size-8 text-lg',
+              myVote === value
+                ? pressed
+                : 'opacity-60 grayscale hover:opacity-100 hover:grayscale-0',
+            )}
+            aria-label={`${label} for ${option.meal.name}`}
+            aria-pressed={myVote === value}
+            onClick={() => onVote(myVote === value ? 'none' : value)}
+          >
+            <span aria-hidden>{emoji}</span>
+          </Button>
+        ))}
         {option.chosen ? (
           <span className="text-accent-foreground inline-flex h-8 items-center gap-1 px-2 text-xs font-medium">
             <Check className="size-3.5" aria-hidden />

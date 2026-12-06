@@ -9,7 +9,8 @@ options you're deciding between, and your meal library with photos.
 - **The week** is the home page: one dinner per night (a meal, a note like "eating out", or
   both). Weeks start on Monday by default (changeable on the Household page).
 - **Options and votes:** either of you can propose several meals for a night; each of you gives
-  each option a thumbs up or down, and **Pick** makes one the night's dinner. The other options
+  each option a face: 😋 yum, 😐 meh or 🤢 yuck. Options are listed most wanted first
+  (fewest yucks, then most yums), and **Pick** makes one the night's dinner. The other options
   stay listed, so the choice can change.
 - **Meals:** a shared library with tags, notes, a recipe link, photos, and a history of when
   each meal was last eaten. Photos are resized in the browser and stored in Postgres, behind a
@@ -47,7 +48,7 @@ The API is also an MCP server (`/mcp`). Add it to Claude as a custom connector (
 [Connecting Claude](#connecting-claude)), each of you in your own account, and plan in a chat:
 
 > "What's on this week?" · "Put fish tacos on Wednesday" · "Suggest three options for Thursday
-> and Friday, nothing we've had in the last two weeks" · "I'm a thumbs down on the risotto" ·
+> and Friday, nothing we've had in the last two weeks" · "The risotto is a yuck from me" ·
 > "Add a meal: chicken tikka masala, tags indian and chicken, recipe at …" · "We're eating out
 > Friday"
 
