@@ -37,7 +37,7 @@ const INSTRUCTIONS = `Dinner planner for a household (usually a couple) who plan
 - Meals can be referred to by mealId or by exact name (mealName, case-insensitive). A meal must exist before it is planned: if a name is not found, offer to create it with create_meal.
 - For inspiration, suggest_meals favours meals not eaten recently and skips ones already in the week; shuffle_week adds suggested options to every empty night for the household to vote on.
 - A meal can carry its recipe, structured: title, servings, prep and cook times, ingredients (section, amount as written, item, note, excluded), steps and notes. Ingredients marked excluded are ones this household always leaves out: leave them off shopping lists. When adjustedSteps is set and its leftOut matches the excluded ingredients, those are the steps they cook from; adjust_recipe_steps rewrites them after exclusions change. It is read automatically from recipe photos uploaded in the web app, or set with create_meal / update_meal. Use get_meal to answer questions about ingredients or steps, and to build shopping lists for the week. Keep amounts as written ("2 tbsp", "a pinch").
-- Times: after a night's dinner, log how long it took with log_dinner_times when the user mentions it, split into prep ("prep took 15 minutes") and cooking ("then 40 in the oven"); if they give one overall time, ask how it splits, or log the part they're sure of. Each meal's timing has prep and cooking averages (with fewest/most) and a usual total. When the household is short on time or wants something quick, use maxMinutes (on the usual total) with list_meals or suggest_meals; meals without a logged time are left out of those, so mention any that may be quick but have no time yet.
+- Times: after a night's dinner, log how long it took with log_dinner_times when the user mentions it, as speeds for prep and cooking: prep none / quick (up to 10 min) / medium (up to 25) / long; cooking quick (up to 20 min) / medium (up to 45) / long. Most people remember "quick to prep, took ages in the oven" rather than minutes; only pass exact minutes when they give them. Each meal's timing has a speed and average for prep and cooking, a usual total, and an overall speed (long if either part is, quick if both are). When the household is short on time or wants something quick, use pace "quick" (or "not_long") with list_meals or suggest_meals; meals never timed are left out of those, so mention any that may be quick but have no time yet.
 - Photos (of the dish or of its recipe) are uploaded in the web app, not here. A meal with no photo of the dish can get an AI-generated picture with generate_meal_photo, but only when the user asks for one: each picture is a paid request.`;
 
 const mealRef = {
@@ -159,12 +159,11 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
     {
       title: 'Log dinner times',
       description:
-        "Record how long a night's meal took once that night has come, in minutes: prepMinutes (chopping, marinating, getting ready) and cookMinutes (on the stove or in the oven). Give either or both; one left out keeps its logged time, and null removes it. These build each meal's timing: prep and cooking averages, and their usual total.",
+        "Record how long a night's meal took, once that night has come, as the household remembers it: prepSpeed (chopping, marinating, getting ready: none, quick, medium or long) and cookSpeed (on the stove or in the oven: quick, medium or long). Exact prepMinutes / cookMinutes are optional and set the speed when given. Give any of them; one left out keeps its value, and null removes it. These build each meal's timing: a speed and average for prep and for cooking, and an overall speed.",
       inputSchema: z.object({ date: CalendarDateSchema, ...LogDinnerTimesSchema.shape }),
       outputSchema: NightSchema,
     },
-    async ({ date, prepMinutes, cookMinutes }) =>
-      json(await plan.logTimes(userId, date, { prepMinutes, cookMinutes })),
+    async ({ date, ...times }) => json(await plan.logTimes(userId, date, times)),
   );
 
   server.registerTool(
@@ -257,18 +256,18 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
           .max(100)
           .optional()
           .describe('Meals not to suggest, e.g. ones just turned down'),
-        maxMinutes: SuggestMealsQuerySchema.shape.maxMinutes,
+        pace: SuggestMealsQuerySchema.shape.pace,
       }),
       outputSchema: z.object({ suggestions: SuggestionSchema.array() }),
       annotations: { readOnlyHint: true },
     },
-    async ({ count, date, excludeMealIds, maxMinutes }) =>
+    async ({ count, date, excludeMealIds, pace }) =>
       json({
         suggestions: await plan.suggest(userId, {
           count,
           date,
           exclude: excludeMealIds,
-          maxMinutes,
+          pace,
         }),
       }),
   );
@@ -296,7 +295,7 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
     {
       title: 'List meals',
       description:
-        "The household's meal library, alphabetical, with tags, notes, recipe links, when each was last eaten and how long it usually takes (timing: prep, cooking, total). Optionally search (q), filter by tag, or keep only quick meals (maxMinutes).",
+        "The household's meal library, alphabetical, with tags, notes, recipe links, when each was last eaten and how long it usually takes (timing: prep and cooking speeds, total, overall speed). Optionally search (q), filter by tag, or keep only quick or not-long meals (pace).",
       inputSchema: ListMealsQuerySchema,
       outputSchema: z.object({ meals: MealSchema.array() }),
       annotations: { readOnlyHint: true },

@@ -12,26 +12,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Prep and cooking both logged: the total, then each with its range. */
+/** Prep and cooking both timed. */
 export const PrepAndCooking: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Usually about/)).toHaveTextContent(
-      'Usually about 50 min in all',
+    await expect(canvas.getByText(/^Usually/)).toHaveTextContent(
+      'Usually medium prep and medium cooking',
     );
-    await expect(canvas.getByText(/^Prep/)).toHaveTextContent(
-      'Prep ~15 min (10 min – 20 min, logged 3 times)',
+    await expect(canvas.getByText(/^About/)).toHaveTextContent(
+      'About 50 min in all · timed 3 times',
     );
-    await expect(canvas.getByText(/^Cooking/)).toHaveTextContent('Cooking ~35 min');
   },
 };
 
-/** Only cooking logged so far. */
+/** Only cooking timed so far. */
 export const CookingOnly: Story = {
   args: { timing: TACOS.timing, timesEaten: 2 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/^Prep/)).toHaveTextContent('Prep: not logged yet');
+    await expect(canvas.getByText(/^Usually/)).toHaveTextContent('Usually quick cooking');
   },
 };
 

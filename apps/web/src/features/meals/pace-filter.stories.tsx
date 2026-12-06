@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { TimeFilter } from './time-filter';
+import type { Pace } from '@app/shared';
+import { PaceFilter } from './pace-filter';
 
 /** The filter is controlled; this keeps its value, and reports each change. */
-function Stateful({ onChange }: { onChange: (value: number | null) => void }) {
-  const [value, setValue] = useState<number | null>(null);
+function Stateful({ onChange }: { onChange: (value: Pace | null) => void }) {
+  const [value, setValue] = useState<Pace | null>(null);
   return (
-    <TimeFilter
+    <PaceFilter
       value={value}
       onChange={(next) => {
         setValue(next);
@@ -18,7 +19,7 @@ function Stateful({ onChange }: { onChange: (value: number | null) => void }) {
 }
 
 const meta = {
-  title: 'Meals/TimeFilter',
+  title: 'Meals/PaceFilter',
   component: Stateful,
   args: { onChange: fn() },
 } satisfies Meta<typeof Stateful>;
@@ -33,9 +34,9 @@ export const Default: Story = {
       'aria-pressed',
       'true',
     );
-    await userEvent.click(canvas.getByRole('button', { name: 'Up to 30 min' }));
-    await expect(args.onChange).toHaveBeenLastCalledWith(30);
-    await userEvent.click(canvas.getByRole('button', { name: 'Up to 1 hr' }));
-    await expect(args.onChange).toHaveBeenLastCalledWith(60);
+    await userEvent.click(canvas.getByRole('button', { name: 'Quick meals' }));
+    await expect(args.onChange).toHaveBeenLastCalledWith('quick');
+    await userEvent.click(canvas.getByRole('button', { name: 'Not too long' }));
+    await expect(args.onChange).toHaveBeenLastCalledWith('not_long');
   },
 };

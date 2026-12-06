@@ -1,0 +1,122 @@
+[
+  {
+    "id": "column.public.Dinner.cookSpeed",
+    "label": "Add column \"cookSpeed\" to \"Dinner\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cookSpeed",
+        "table": "Dinner"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cookSpeed\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dinner",
+          "cookSpeed"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cookSpeed\" on \"Dinner\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cookSpeed\"",
+        "sql": "ALTER TABLE \"public\".\"Dinner\" ADD COLUMN \"cookSpeed\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cookSpeed\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dinner",
+          "cookSpeed"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cookSpeed\" on \"Dinner\""
+        }
+      },
+      {
+        "description": "verify column \"cookSpeed\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Dinner",
+          "cookSpeed",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Dinner.prepSpeed",
+    "label": "Add column \"prepSpeed\" to \"Dinner\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "prepSpeed",
+        "table": "Dinner"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"prepSpeed\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dinner",
+          "prepSpeed"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"prepSpeed\" on \"Dinner\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"prepSpeed\"",
+        "sql": "ALTER TABLE \"public\".\"Dinner\" ADD COLUMN \"prepSpeed\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"prepSpeed\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Dinner",
+          "prepSpeed"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"prepSpeed\" on \"Dinner\""
+        }
+      },
+      {
+        "description": "verify column \"prepSpeed\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Dinner",
+          "prepSpeed",
+          "text"
+        ]
+      }
+    ]
+  }
+]

@@ -1,3 +1,4 @@
+import { suitsPace, type Pace } from '@app/shared';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { cn } from 'cn';
@@ -16,8 +17,7 @@ import { Label } from '@/components/ui/label';
 import { householdQueryOptions } from '@/features/household/queries';
 import { MealCard } from '@/features/meals/meal-card';
 import { MealForm } from '@/features/meals/meal-form';
-import { withinTime } from '@/features/meals/cook-time';
-import { TimeFilter } from '@/features/meals/time-filter';
+import { PaceFilter } from '@/features/meals/pace-filter';
 import type { NewMealPhotos } from '@/features/meals/new-meal-photos';
 import {
   mealsQueryOptions,
@@ -38,7 +38,7 @@ export function MealsPage() {
   const [partlySaved, setPartlySaved] = useState<{ mealId: number; failed: number } | null>(null);
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState<string | null>(null);
-  const [maxMinutes, setMaxMinutes] = useState<number | null>(null);
+  const [pace, setPace] = useState<Pace | null>(null);
   const [creating, setCreating] = useState(false);
 
   const tags = [...new Set(meals.flatMap((meal) => meal.tags))].sort();
@@ -46,7 +46,7 @@ export function MealsPage() {
   const shown = meals.filter(
     (meal) =>
       (!tag || meal.tags.includes(tag)) &&
-      withinTime(meal, maxMinutes) &&
+      suitsPace(meal.timing?.speed ?? null, pace ?? undefined) &&
       (!needle ||
         [meal.name, meal.description ?? '', ...meal.tags].some((text) =>
           text.toLowerCase().includes(needle),
@@ -123,7 +123,7 @@ export function MealsPage() {
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
-          <TimeFilter value={maxMinutes} onChange={setMaxMinutes} />
+          <PaceFilter value={pace} onChange={setPace} />
           {tags.length > 0 ? (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by tag">
               {tags.map((name) => (
@@ -157,8 +157,8 @@ export function MealsPage() {
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No meals match.
-          {maxMinutes !== null
-            ? ' Only meals with a logged cook time count: log one on the week after you cook it.'
+          {pace !== null
+            ? ' Only timed meals count: after you make one, tap “How long did it take?” on the week.'
             : ''}
         </p>
       ) : (

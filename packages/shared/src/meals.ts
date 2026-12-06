@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CalendarDateSchema } from './dates.ts';
 import { RecipeInputSchema, RecipeSchema } from './recipes.ts';
+import { CookSpeedSchema, MealSpeedSchema, PaceSchema, PrepSpeedSchema } from './speeds.ts';
 
 /** Image types photos may be uploaded as (the web app converts to JPEG before upload). */
 export const PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -40,25 +41,27 @@ export const MealPhotoSchema = z.object({
 });
 export type MealPhoto = z.infer<typeof MealPhotoSchema>;
 
-/** One kind of time (prep or cooking) across the nights it was logged, in whole minutes. */
-export const TimeStatSchema = z.object({
-  averageMinutes: z.number().int(),
-  fewestMinutes: z.number().int(),
-  mostMinutes: z.number().int(),
-  timesLogged: z.number().int(),
-});
-export type TimeStat = z.infer<typeof TimeStatSchema>;
+/** One part (prep or cooking) of a meal across the nights it was timed. */
+const partTiming = <T extends z.ZodType>(speed: T) =>
+  z.object({
+    /** The speed its average falls into. */
+    speed,
+    /** Average minutes: exact times where given, else each speed's typical minutes. */
+    averageMinutes: z.number().int(),
+    timesLogged: z.number().int(),
+  });
 
 /**
- * How long a meal takes, from the times logged on nights it was made: prep and cooking
- * separately, and their usual total (the two averages added). Null on a meal until a time
- * has been logged.
+ * How long a meal takes, from the nights it was timed: prep and cooking (each a speed and
+ * an average), their usual total, and the meal's overall speed. Null until it's timed.
  */
 export const MealTimingSchema = z.object({
-  prep: TimeStatSchema.nullable(),
-  cooking: TimeStatSchema.nullable(),
+  prep: partTiming(PrepSpeedSchema).nullable(),
+  cooking: partTiming(CookSpeedSchema).nullable(),
   /** Average prep plus average cooking (whichever are logged). */
   totalMinutes: z.number().int(),
+  /** Long if either part usually is, quick if every part is, medium otherwise. */
+  speed: MealSpeedSchema,
 });
 export type MealTiming = z.infer<typeof MealTimingSchema>;
 
@@ -69,16 +72,10 @@ export const MinutesSchema = z
   .min(0, 'Can’t be negative')
   .max(600, 'At most 10 hours');
 
-/** Only meals that usually take at most this long in total (no time logged: left out). */
-const maxMinutes = z.coerce
-  .number()
-  .int()
-  .min(1)
-  .max(600)
-  .optional()
-  .describe(
-    'Only meals whose usual total time (prep plus cooking) is at most this many minutes (meals with no time logged are left out)',
-  );
+/** Only meals of this pace (meals never timed are left out). */
+const pace = PaceSchema.optional().describe(
+  'Only quick meals ("quick") or meals that aren\'t long ("not_long"), by how long they usually take; meals never timed are left out',
+);
 
 /** A meal as plans show it: enough to render a card. */
 export const MealSummarySchema = z.object({
@@ -164,7 +161,7 @@ export const UploadPhotoQuerySchema = z.object({
 export const ListMealsQuerySchema = z.object({
   q: z.string().trim().max(100).optional().describe('Matches meal names, descriptions and tags'),
   tag: z.string().trim().toLowerCase().max(30).optional().describe('Only meals with this tag'),
-  maxMinutes,
+  pace,
 });
 export type ListMealsQuery = z.infer<typeof ListMealsQuerySchema>;
 
@@ -172,8 +169,8 @@ export const SuggestionSchema = z.object({
   meal: MealSummarySchema,
   lastEatenOn: CalendarDateSchema.nullable(),
   timesEaten: z.number().int(),
-  /** Usual total time (prep plus cooking) in minutes, or null when none is logged. */
-  usualMinutes: z.number().int().nullable(),
+  /** How quick the meal usually is, or null when it's never been timed. */
+  speed: MealSpeedSchema.nullable(),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
 
@@ -187,6 +184,6 @@ export const SuggestMealsQuerySchema = z.object({
     .transform((value) => (Array.isArray(value) ? value : [value]))
     .optional()
     .describe('Meal IDs not to suggest (e.g. ones just rejected)'),
-  maxMinutes,
+  pace,
 });
 export type SuggestMealsQuery = z.infer<typeof SuggestMealsQuerySchema>;

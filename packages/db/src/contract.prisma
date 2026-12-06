@@ -85,9 +85,12 @@ model Dinner {
   mealId          Int?
   meal            Meal?              @relation(fields: [mealId], references: [id], onDelete: SetNull)
   note            String?
-  // How long the night's meal took, in minutes, once the night has come: prep (chopping,
-  // marinating, getting ready) and cooking, logged separately (null: not logged).
-  // Averaged per meal; changing the night's meal clears both.
+  // How long the night's meal took, once the night has come: prep (chopping, marinating,
+  // getting ready) and cooking, each as a speed ("none" (prep only), "quick", "medium",
+  // "long") and, if known, exact minutes (null: not logged). A night with only minutes
+  // takes its speed from them. Averaged per meal; changing the night's meal clears them.
+  prepSpeed       String?
+  cookSpeed       String?
   prepMinutes     Int?
   cookMinutes     Int?
   updatedByUserId String

@@ -129,22 +129,22 @@ describe('MCP endpoint', () => {
       (
         await client.callTool({
           name: 'log_dinner_times',
-          arguments: { date: today, prepMinutes: 10, cookMinutes: 15 },
+          arguments: { date: today, prepSpeed: 'quick', cookSpeed: 'quick' },
         })
       ).structuredContent,
     );
-    expect(night.dinner).toMatchObject({ prepMinutes: 10, cookMinutes: 15 });
+    expect(night.dinner).toMatchObject({ prepSpeed: 'quick', cookSpeed: 'quick' });
 
     const { meals } = z
       .object({ meals: MealSchema.array() })
       .parse(
-        (await client.callTool({ name: 'list_meals', arguments: { maxMinutes: 30 } }))
+        (await client.callTool({ name: 'list_meals', arguments: { pace: 'quick' } }))
           .structuredContent,
       );
     expect(meals.find((meal) => meal.name === name)?.timing).toMatchObject({
-      prep: { averageMinutes: 10 },
-      cooking: { averageMinutes: 15 },
-      totalMinutes: 25,
+      prep: { speed: 'quick' },
+      cooking: { speed: 'quick' },
+      speed: 'quick',
     });
     await client.close();
   });
@@ -176,6 +176,8 @@ describe('MCP endpoint', () => {
       date: '2026-06-02',
       meal: null,
       note: 'Eating out',
+      prepSpeed: null,
+      cookSpeed: null,
       prepMinutes: null,
       cookMinutes: null,
     });

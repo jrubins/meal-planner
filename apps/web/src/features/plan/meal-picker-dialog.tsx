@@ -1,4 +1,4 @@
-import type { Meal } from '@app/shared';
+import { suitsPace, type Meal, type Pace } from '@app/shared';
 import { cn } from 'cn';
 import { Check, Plus, Search } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -14,9 +14,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MealThumb } from '@/features/meals/meal-thumb';
-import { lastHad, minutesLabel } from '@/lib/format';
-import { withinTime } from '@/features/meals/cook-time';
-import { TimeFilter } from '@/features/meals/time-filter';
+import { lastHad } from '@/lib/format';
+import { PaceFilter } from '@/features/meals/pace-filter';
 
 export type PickerMode = 'dinner' | 'options';
 
@@ -55,7 +54,7 @@ export function MealPickerDialog({
   onCreateMeal,
 }: MealPickerDialogProps) {
   const [query, setQuery] = useState('');
-  const [maxMinutes, setMaxMinutes] = useState<number | null>(null);
+  const [pace, setPace] = useState<Pace | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,7 +64,7 @@ export function MealPickerDialog({
   const needle = query.trim().toLowerCase();
   const shown = meals.filter(
     (meal) =>
-      withinTime(meal, maxMinutes) &&
+      suitsPace(meal.timing?.speed ?? null, pace ?? undefined) &&
       (!needle ||
         meal.name.toLowerCase().includes(needle) ||
         meal.tags.some((tag) => tag.includes(needle))),
@@ -75,7 +74,7 @@ export function MealPickerDialog({
   const close = () => {
     onOpenChange(false);
     setQuery('');
-    setMaxMinutes(null);
+    setPace(null);
     setSelected([]);
     setNote('');
   };
@@ -137,7 +136,7 @@ export function MealPickerDialog({
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <TimeFilter value={maxMinutes} onChange={setMaxMinutes} />
+        <PaceFilter value={pace} onChange={setPace} />
 
         <ul className="-mx-2 min-h-0 flex-1 space-y-1 overflow-y-auto" aria-label="Meals">
           {shown.map((meal) => {
@@ -162,7 +161,7 @@ export function MealPickerDialog({
                     <span className="block leading-snug font-medium break-words">{meal.name}</span>
                     <span className="text-muted-foreground block text-xs">
                       {proposed ? 'Already an option' : lastHad(meal.lastEatenOn, today)}
-                      {meal.timing ? ` · ~${minutesLabel(meal.timing.totalMinutes)}` : ''}
+                      {meal.timing ? ` · ${meal.timing.speed}` : ''}
                     </span>
                   </span>
                   {isSelected ? <Check className="size-4" aria-hidden /> : null}
@@ -172,8 +171,8 @@ export function MealPickerDialog({
           })}
           {shown.length === 0 && !needle ? (
             <li className="text-muted-foreground px-2 py-4 text-sm">
-              {maxMinutes !== null
-                ? 'No meals with a logged time that quick yet.'
+              {pace !== null
+                ? 'No timed meals that quick yet.'
                 : 'No meals yet. Type a name to add one.'}
             </li>
           ) : null}

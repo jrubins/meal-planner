@@ -1,12 +1,12 @@
-import type { HouseholdMember, LogDinnerTimes, Night, Suggestion, VoteValue } from '@app/shared';
+import type { HouseholdMember, Night, Suggestion, VoteValue } from '@app/shared';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ListPlus, NotebookPen, Shuffle, Sparkles, Timer, UtensilsCrossed, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { MealThumb } from '@/features/meals/meal-thumb';
-import { dinnerTimesLabel, lastHad, minutesLabel, monthDay, weekdayName } from '@/lib/format';
-import { DinnerTimesDialog } from './dinner-times-dialog';
+import { dinnerTimesLabel, lastHad, monthDay, weekdayName } from '@/lib/format';
+import { DinnerTimesDialog, type DinnerTimes } from './dinner-times-dialog';
 import { OptionRow } from './option-row';
 
 export interface NightActions {
@@ -21,7 +21,7 @@ export interface NightActions {
   onProposeSuggestion: () => void;
   onDismissSuggestion: () => void;
   /** Logs the night's prep and cooking times (null removes one). */
-  onLogTimes: (times: Required<LogDinnerTimes>) => Promise<unknown>;
+  onLogTimes: (times: DinnerTimes) => Promise<unknown>;
 }
 
 interface NightCardProps extends NightActions {
@@ -48,9 +48,9 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
   const dinner = night.dinner;
   const headingId = `night-${night.date}`;
   const [loggingTime, setLoggingTime] = useState(false);
-  // Once the night has come, a meal's cook time can be logged.
+  // Once the night has come, how long the meal took can be logged.
   const canLogTime = Boolean(dinner?.meal) && night.date <= today;
-  const logged = dinner !== null && (dinner.prepMinutes !== null || dinner.cookMinutes !== null);
+  const logged = dinner !== null && (dinner.prepSpeed !== null || dinner.cookSpeed !== null);
 
   return (
     <section
@@ -149,14 +149,14 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
                     className={cn('mt-2 h-7 px-2 text-xs', logged && 'text-muted-foreground -ml-2')}
                     aria-label={
                       logged
-                        ? `${dinnerTimesLabel(dinner.prepMinutes, dinner.cookMinutes)}: change ${weekdayName(night.date)}’s times`
+                        ? `${dinnerTimesLabel(dinner.prepSpeed, dinner.cookSpeed)}: change ${weekdayName(night.date)}’s times`
                         : `How long did it take? Log ${weekdayName(night.date)}’s times`
                     }
                     onClick={() => setLoggingTime(true)}
                   >
                     <Timer />
                     {logged
-                      ? dinnerTimesLabel(dinner.prepMinutes, dinner.cookMinutes)
+                      ? dinnerTimesLabel(dinner.prepSpeed, dinner.cookSpeed)
                       : 'How long did it take?'}
                   </Button>
                 ) : null}
@@ -224,9 +224,7 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
                     </p>
                     <p className="text-muted-foreground text-xs">
                       {lastHad(suggestion.lastEatenOn, today)}
-                      {suggestion.usualMinutes !== null
-                        ? ` · usually ${minutesLabel(suggestion.usualMinutes)}`
-                        : ''}
+                      {suggestion.speed !== null ? ` · usually ${suggestion.speed}` : ''}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -318,14 +316,18 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
           ) : null}
         </div>
       </div>
-      {canLogTime && dinner?.meal ? (
+      {loggingTime && canLogTime && dinner?.meal ? (
         <DinnerTimesDialog
           open={loggingTime}
           onOpenChange={setLoggingTime}
           mealName={dinner.meal.name}
           nightLabel={weekdayName(night.date)}
-          prepMinutes={dinner.prepMinutes}
-          cookMinutes={dinner.cookMinutes}
+          current={{
+            prepSpeed: dinner.prepSpeed,
+            cookSpeed: dinner.cookSpeed,
+            prepMinutes: dinner.prepMinutes,
+            cookMinutes: dinner.cookMinutes,
+          }}
           onSave={actions.onLogTimes}
         />
       ) : null}

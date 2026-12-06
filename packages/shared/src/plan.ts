@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CalendarDateSchema } from './dates.ts';
 import { HouseholdMemberSchema } from './household.ts';
 import { MealSummarySchema, MinutesSchema } from './meals.ts';
+import { CookSpeedSchema, PrepSpeedSchema } from './speeds.ts';
 
 // The weekly plan: one chosen dinner per night, plus options proposed for a night that each
 // member votes on with a thumbs up or down.
@@ -30,9 +31,10 @@ export const DinnerSchema = z.object({
   date: CalendarDateSchema,
   meal: MealSummarySchema.nullable(),
   note: z.string().nullable(),
-  /** How long prep took, in minutes, if logged. */
+  /** How long prep and cooking took: a speed each, and exact minutes if known (null: not logged). */
+  prepSpeed: PrepSpeedSchema.nullable(),
+  cookSpeed: CookSpeedSchema.nullable(),
   prepMinutes: z.number().int().nullable(),
-  /** How long cooking took, in minutes, if logged. */
   cookMinutes: z.number().int().nullable(),
 });
 export type Dinner = z.infer<typeof DinnerSchema>;
@@ -80,20 +82,24 @@ export const SetDinnerSchema = z
 export type SetDinner = z.infer<typeof SetDinnerSchema>;
 
 /**
- * PUT /plan/nights/:date/times: how long the night's meal took. Give prep, cooking or both;
- * a field left out keeps its logged time, and null removes it.
+ * PUT /plan/nights/:date/times: how long the night's meal took. For prep and for cooking,
+ * give a speed, exact minutes (which set the speed), or both; a field left out keeps its
+ * value, and null removes it (a null speed removes that part's minutes too). A new speed
+ * without minutes clears minutes that no longer match it.
  */
 export const LogDinnerTimesSchema = z
   .object({
-    prepMinutes: MinutesSchema.nullable()
+    prepSpeed: PrepSpeedSchema.nullable()
       .optional()
-      .describe('Prep time in minutes: chopping, marinating, getting ready. Null removes it'),
-    cookMinutes: MinutesSchema.nullable()
+      .describe('Prep (chopping, marinating, getting ready): "none", "quick", "medium" or "long"'),
+    cookSpeed: CookSpeedSchema.nullable()
       .optional()
-      .describe('Cooking time in minutes: on the stove or in the oven. Null removes it'),
+      .describe('Cooking (on the stove or in the oven): "quick", "medium" or "long"'),
+    prepMinutes: MinutesSchema.nullable().optional().describe('Exact prep minutes, if known'),
+    cookMinutes: MinutesSchema.nullable().optional().describe('Exact cooking minutes, if known'),
   })
-  .refine((value) => value.prepMinutes !== undefined || value.cookMinutes !== undefined, {
-    message: 'Give prep or cooking minutes',
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: 'Give a prep or cooking time',
   });
 export type LogDinnerTimes = z.infer<typeof LogDinnerTimesSchema>;
 
