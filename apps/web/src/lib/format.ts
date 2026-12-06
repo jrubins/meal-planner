@@ -1,4 +1,4 @@
-import { daysBetween } from '@app/shared';
+import { daysBetween, type CookSpeed, type PrepSpeed } from '@app/shared';
 
 // Display formatting for calendar dates ("2026-11-24"). Dates are formatted in UTC so the
 // browser's own time zone never shifts a night onto the day before.
@@ -55,15 +55,14 @@ export function minutesLabel(minutes: number): string {
   return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
 }
 
-/** "Prep 15 min · Cook 30 min", "No prep · Cook 20 min", "Cook 30 min"; "" when neither. */
-export function dinnerTimesLabel(prepMinutes: number | null, cookMinutes: number | null): string {
+/** "None", "Quick", "Medium", "Long". */
+export const speedName = (speed: PrepSpeed) => speed.charAt(0).toUpperCase() + speed.slice(1);
+
+/** "Quick prep · Long cook", "No prep · Medium cook", "Quick cook"; "" when neither. */
+export function dinnerTimesLabel(prepSpeed: PrepSpeed | null, cookSpeed: CookSpeed | null): string {
   return [
-    prepMinutes === null
-      ? null
-      : prepMinutes === 0
-        ? 'No prep'
-        : `Prep ${minutesLabel(prepMinutes)}`,
-    cookMinutes === null ? null : `Cook ${minutesLabel(cookMinutes)}`,
+    prepSpeed === null ? null : prepSpeed === 'none' ? 'No prep' : `${speedName(prepSpeed)} prep`,
+    cookSpeed === null ? null : `${speedName(cookSpeed)} cook`,
   ]
     .filter(Boolean)
     .join(' · ');

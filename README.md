@@ -30,11 +30,12 @@ options you're deciding between, and your meal library with photos.
   `IMAGE_MODEL`, `IMAGE_QUALITY` and `IMAGE_API_KEY`
   (`apps/api/src/features/meals/image-generator.ts`).
 - **Prep and cooking times:** once a night has come, **How long did it take?** on the week logs
-  its meal's prep and cooking times separately (either or both; one tap for common times, or
-  exact minutes). Each meal shows its usual total, and prep and cooking with their ranges. The
-  Meals page and the meal picker can narrow to quick meals by usual total (**Up to 30 min**,
-  **45 min**, **1 hr**). In chat, `log_dinner_times` records times, and `list_meals` /
-  `suggest_meals` take `maxMinutes`.
+  how its prep and its cooking went: quick, medium or long (prep can be none), with exact
+  minutes optional. Prep is quick up to 10 min and medium up to 25; cooking is quick up to 20
+  and medium up to 45 (`packages/shared/src/speeds.ts`). Each meal shows how it usually goes
+  ("quick prep and medium cooking, about 35 min in all"), and the Meals page and the meal
+  picker can narrow to **Quick meals** or **Not too long**. In chat, `log_dinner_times` records
+  times, and `list_meals` / `suggest_meals` take `pace`.
 - **Inspiration:** suggestions favour meals you haven't had for a while and skip ones already in
   the week. **Shuffle** suggests one meal for a night; **Fill empty nights** adds two options to
   every unplanned night, ready to vote on.

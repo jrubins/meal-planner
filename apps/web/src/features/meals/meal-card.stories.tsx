@@ -22,7 +22,7 @@ export const Default: Story = {
       'href',
       '/meals/1',
     );
-    await expect(canvas.getByText('Last had 2 weeks ago · ~50 min')).toBeInTheDocument();
+    await expect(canvas.getByText('Last had 2 weeks ago · medium')).toBeInTheDocument();
   },
 };
 

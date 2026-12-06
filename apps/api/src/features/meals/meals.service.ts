@@ -7,11 +7,18 @@ import {
   leftOutIngredients,
   mergeRecipes,
   RecipeInputSchema,
+  CookSpeedSchema,
+  estimateMinutes,
+  mealSpeed,
+  PrepSpeedSchema,
+  speedOf,
+  suitsPace,
   recipeText,
   PhotoContentTypeSchema,
   PhotoKindSchema,
   RecipeReadStatusSchema,
   type MealTiming,
+  type Pace,
   type CreateMeal,
   type ListMealsQuery,
   type Meal,
@@ -22,7 +29,6 @@ import {
   type Recipe,
   type RecipeReadStatus,
   type Suggestion,
-  type TimeStat,
   type UpdateMeal,
 } from '@app/shared';
 import { HttpError, notFound } from '../../lib/http-error.ts';
@@ -57,7 +63,7 @@ type MealRow = {
 type History = {
   lastEatenOn: string | null;
   timesEaten: number;
-  /** Prep and cooking times logged on those nights, in minutes. */
+  /** Estimated prep and cooking minutes for each night they were timed. */
   prepMinutes: number[];
   cookMinutes: number[];
 };
@@ -69,32 +75,44 @@ const noHistory = (): History => ({
   cookMinutes: [],
 });
 
-/** Stats for one kind of time, or null when none are logged. */
-function timeStat(times: readonly number[]): TimeStat | null {
-  if (times.length === 0) return null;
-  return {
-    averageMinutes: Math.round(times.reduce((sum, t) => sum + t, 0) / times.length),
-    fewestMinutes: Math.min(...times),
-    mostMinutes: Math.max(...times),
-    timesLogged: times.length,
-  };
-}
+const average = (values: readonly number[]) =>
+  Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
 
-/** A meal's prep and cooking stats, and their usual total; null when nothing is logged. */
+/**
+ * A meal's prep and cooking (each its average estimate and the speed that falls into), the
+ * usual total, and the meal's overall speed; null when it's never been timed.
+ */
 function timing(history: History | undefined): MealTiming | null {
-  const prep = timeStat(history?.prepMinutes ?? []);
-  const cooking = timeStat(history?.cookMinutes ?? []);
+  const prepTimes = history?.prepMinutes ?? [];
+  const cookTimes = history?.cookMinutes ?? [];
+  const prep =
+    prepTimes.length === 0
+      ? null
+      : {
+          averageMinutes: average(prepTimes),
+          speed: speedOf('prep', average(prepTimes)),
+          timesLogged: prepTimes.length,
+        };
+  const cooking =
+    cookTimes.length === 0
+      ? null
+      : {
+          averageMinutes: average(cookTimes),
+          speed: speedOf('cook', average(cookTimes)),
+          timesLogged: cookTimes.length,
+        };
   if (!prep && !cooking) return null;
   return {
     prep,
     cooking,
     totalMinutes: (prep?.averageMinutes ?? 0) + (cooking?.averageMinutes ?? 0),
+    speed: mealSpeed(prep?.speed ?? null, cooking?.speed ?? null),
   };
 }
 
-/** Whether a meal usually takes at most `maxMinutes` in total (never, with no time logged). */
-const quickEnough = (history: History | undefined, maxMinutes: number | undefined) =>
-  maxMinutes === undefined || (timing(history)?.totalMinutes ?? Infinity) <= maxMinutes;
+/** A stored speed, or null for one that isn't (or isn't set). */
+const prepSpeedOf = (value: string | null) => PrepSpeedSchema.nullable().catch(null).parse(value);
+const cookSpeedOf = (value: string | null) => CookSpeedSchema.nullable().catch(null).parse(value);
 
 const photoPath = (photo: StoredPhoto) => `/meals/${photo.mealId}/photos/${photo.id}`;
 
@@ -247,17 +265,20 @@ export function createMealsService(
     const dinners = await db.orm.public.Dinner.where({ householdId })
       .where((d) => d.date.lte(today))
       .where((d) => d.mealId.isNotNull())
-      .select('mealId', 'date', 'prepMinutes', 'cookMinutes')
+      .select('mealId', 'date', 'prepSpeed', 'cookSpeed', 'prepMinutes', 'cookMinutes')
       .limit(20_000)
       .all();
     const result = new Map<number, History>();
-    for (const { mealId, date, prepMinutes, cookMinutes } of dinners) {
+    for (const dinner of dinners) {
+      const { mealId, date } = dinner;
       if (mealId === null) continue;
       const entry = result.get(mealId) ?? noHistory();
       entry.timesEaten += 1;
       if (!entry.lastEatenOn || date > entry.lastEatenOn) entry.lastEatenOn = date;
-      if (prepMinutes !== null) entry.prepMinutes.push(prepMinutes);
-      if (cookMinutes !== null) entry.cookMinutes.push(cookMinutes);
+      const prep = estimateMinutes('prep', prepSpeedOf(dinner.prepSpeed), dinner.prepMinutes);
+      const cook = estimateMinutes('cook', cookSpeedOf(dinner.cookSpeed), dinner.cookMinutes);
+      if (prep !== null) entry.prepMinutes.push(prep);
+      if (cook !== null) entry.cookMinutes.push(cook);
       result.set(mealId, entry);
     }
     return result;
@@ -326,10 +347,7 @@ export function createMealsService(
       const household = await households.context(userId);
       const meals = (await rows(household.id)).filter((meal) => matches(meal, query));
       const full = await fullMeals(household.id, household.today, meals);
-      const { maxMinutes } = query;
-      return maxMinutes === undefined
-        ? full
-        : full.filter((meal) => meal.timing && meal.timing.totalMinutes <= maxMinutes);
+      return full.filter((meal) => suitsPace(meal.timing?.speed ?? null, query.pace));
     },
 
     async get(userId: string, id: number): Promise<Meal> {
@@ -566,8 +584,8 @@ export function createMealsService(
       userId: string,
       count: number,
       skip: ReadonlySet<number> = new Set(),
-      /** Only meals that usually take at most this many minutes. */
-      maxMinutes?: number,
+      /** Only meals of this pace (quick, or not long). */
+      pace?: Pace,
     ): Promise<Suggestion[]> {
       const household = await households.context(userId);
       const [meals, history] = await Promise.all([
@@ -575,7 +593,10 @@ export function createMealsService(
         histories(household.id, household.today),
       ]);
       const candidates = meals
-        .filter((meal) => !skip.has(meal.id) && quickEnough(history.get(meal.id), maxMinutes))
+        .filter(
+          (meal) =>
+            !skip.has(meal.id) && suitsPace(timing(history.get(meal.id))?.speed ?? null, pace),
+        )
         .map((meal) => {
           const entry = history.get(meal.id) ?? noHistory();
           return { item: { meal, entry }, weight: suggestionWeight(entry, household.today) };
@@ -589,7 +610,7 @@ export function createMealsService(
         meal: toSummary(meal, byMeal.get(meal.id)),
         lastEatenOn: entry.lastEatenOn,
         timesEaten: entry.timesEaten,
-        usualMinutes: timing(entry)?.totalMinutes ?? null,
+        speed: timing(entry)?.speed ?? null,
       }));
     },
   };

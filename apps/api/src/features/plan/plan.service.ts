@@ -1,6 +1,11 @@
 import * as Sentry from '@sentry/node';
 import type { Db } from '@app/db';
 import {
+  CookSpeedSchema,
+  PrepSpeedSchema,
+  speedOf,
+  type PrepSpeed,
+  type TimePart,
   weekDates,
   type AddOptions,
   type DinnerOption,
@@ -26,6 +31,34 @@ const toVoteValue = (value: string): VoteValue => (value === 'down' ? 'down' : '
  * and members' votes on them. Every method takes the acting user's ID and only touches their
  * household's plan.
  */
+/**
+ * The new speed and minutes for one part of a dinner's time, or undefined to leave it.
+ * Exact minutes set the speed (unless one is given too); a speed on its own keeps exact
+ * minutes only if they still fall into it; a null speed removes the part.
+ */
+function partChange(
+  part: TimePart,
+  current: { speed: string | null; minutes: number | null },
+  speed: PrepSpeed | null | undefined,
+  minutes: number | null | undefined,
+): { speed: PrepSpeed | null; minutes: number | null } | undefined {
+  if (speed === undefined && minutes === undefined) return undefined;
+  if (speed === null) return { speed: null, minutes: null };
+  if (minutes !== undefined && minutes !== null) {
+    return { speed: speed ?? speedOf(part, minutes), minutes };
+  }
+  if (minutes === null) {
+    // Exact minutes removed: the part keeps its speed.
+    const currentSpeed =
+      PrepSpeedSchema.nullable().catch(null).parse(current.speed) ??
+      (current.minutes === null ? null : speedOf(part, current.minutes));
+    return { speed: speed ?? currentSpeed, minutes: null };
+  }
+  // Only a new speed: keep exact minutes if they still fall into it.
+  const keep = current.minutes !== null && speedOf(part, current.minutes) === speed;
+  return { speed: speed ?? null, minutes: keep ? current.minutes : null };
+}
+
 export function createPlanService(db: Db, households: HouseholdService, meals: MealsService) {
   const { Dinner: Dinners, DinnerOption: Options, OptionVote: Votes } = db.orm.public;
 
@@ -66,6 +99,13 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
               date,
               meal: meal(dinner.mealId),
               note: dinner.note,
+              // A night timed only in minutes takes its speeds from them.
+              prepSpeed:
+                PrepSpeedSchema.nullable().catch(null).parse(dinner.prepSpeed) ??
+                (dinner.prepMinutes === null ? null : speedOf('prep', dinner.prepMinutes)),
+              cookSpeed:
+                CookSpeedSchema.nullable().catch(null).parse(dinner.cookSpeed) ??
+                (dinner.cookMinutes === null ? null : speedOf('cook', dinner.cookMinutes)),
               prepMinutes: dinner.prepMinutes,
               cookMinutes: dinner.cookMinutes,
             }
@@ -145,7 +185,9 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
       // Logged times belong to the meal they were logged for.
       const mealChanged = existing.mealId !== values.mealId;
       await Dinners.where({ id: existing.id }).update(
-        mealChanged ? { ...values, prepMinutes: null, cookMinutes: null } : values,
+        mealChanged
+          ? { ...values, prepSpeed: null, cookSpeed: null, prepMinutes: null, cookMinutes: null }
+          : values,
       );
     } else {
       await Dinners.create({ householdId: household.id, date, ...values });
@@ -171,13 +213,8 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
      * are averaged per meal.
      */
     async logTimes(userId: string, date: string, times: LogDinnerTimes): Promise<Night> {
-      const changes = Object.fromEntries(
-        Object.entries({ prepMinutes: times.prepMinutes, cookMinutes: times.cookMinutes }).filter(
-          ([, value]) => value !== undefined,
-        ),
-      );
-      if (Object.keys(changes).length === 0) {
-        throw new HttpError(400, 'no_times', 'Give prep or cooking minutes');
+      if (Object.values(times).every((value) => value === undefined)) {
+        throw new HttpError(400, 'no_times', 'Give a prep or cooking time');
       }
       const household = await households.context(userId);
       if (date > household.today) {
@@ -187,7 +224,23 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
       if (!dinner || dinner.mealId === null) {
         throw new HttpError(400, 'no_meal', 'Plan a meal for this night first');
       }
-      await Dinners.where({ id: dinner.id }).update({ ...changes, updatedByUserId: userId });
+      const prep = partChange(
+        'prep',
+        { speed: dinner.prepSpeed, minutes: dinner.prepMinutes },
+        times.prepSpeed,
+        times.prepMinutes,
+      );
+      const cook = partChange(
+        'cook',
+        { speed: dinner.cookSpeed, minutes: dinner.cookMinutes },
+        times.cookSpeed,
+        times.cookMinutes,
+      );
+      await Dinners.where({ id: dinner.id }).update({
+        ...(prep && { prepSpeed: prep.speed, prepMinutes: prep.minutes }),
+        ...(cook && { cookSpeed: cook.speed, cookMinutes: cook.minutes }),
+        updatedByUserId: userId,
+      });
       Sentry.metrics.count('plan.times_logged', 1);
       return night(household, date);
     },
@@ -253,7 +306,7 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
       const planned = await week(household, userId, query.date);
       const skip = mealsIn(planned);
       for (const id of query.exclude ?? []) skip.add(id);
-      return meals.suggest(userId, query.count, skip, query.maxMinutes);
+      return meals.suggest(userId, query.count, skip, query.pace);
     },
 
     /**

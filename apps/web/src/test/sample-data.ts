@@ -32,9 +32,10 @@ export const TIKKA = sampleMeal(1, 'Chicken tikka masala', {
   lastEatenOn: '2026-11-10',
   timesEaten: 3,
   timing: {
-    prep: { averageMinutes: 15, fewestMinutes: 10, mostMinutes: 20, timesLogged: 3 },
-    cooking: { averageMinutes: 35, fewestMinutes: 30, mostMinutes: 45, timesLogged: 3 },
+    prep: { speed: 'medium', averageMinutes: 15, timesLogged: 3 },
+    cooking: { speed: 'medium', averageMinutes: 35, timesLogged: 3 },
     totalMinutes: 50,
+    speed: 'medium',
   },
 });
 export const TACOS = sampleMeal(2, 'Fish tacos', {
@@ -43,8 +44,9 @@ export const TACOS = sampleMeal(2, 'Fish tacos', {
   timesEaten: 2,
   timing: {
     prep: null,
-    cooking: { averageMinutes: 25, fewestMinutes: 20, mostMinutes: 30, timesLogged: 2 },
-    totalMinutes: 25,
+    cooking: { speed: 'quick', averageMinutes: 15, timesLogged: 2 },
+    totalMinutes: 15,
+    speed: 'quick',
   },
 });
 export const RISOTTO = sampleMeal(3, 'Mushroom risotto', { tags: ['vegetarian'] });
@@ -67,6 +69,8 @@ export const PLANNED_NIGHT: Night = {
     date: TODAY,
     meal: summary(TIKKA),
     note: 'Make extra for lunch',
+    prepSpeed: null,
+    cookSpeed: null,
     prepMinutes: null,
     cookMinutes: null,
   },

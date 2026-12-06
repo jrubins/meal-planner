@@ -100,6 +100,8 @@ describe('week plan', () => {
       date: '2026-11-27',
       meal: null,
       note: 'Eating out',
+      prepSpeed: null,
+      cookSpeed: null,
       prepMinutes: null,
       cookMinutes: null,
     });

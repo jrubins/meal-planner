@@ -49,59 +49,100 @@ async function getMeal(auth: string, id: number): Promise<Meal> {
 }
 
 describe('dinner times', () => {
-  it('logs prep and cooking separately and averages each, with their total', async () => {
+  it('logs prep and cooking as speeds, and rates the meal from them', async () => {
     const { auth, today } = await asNewUser();
     const meal = await createMeal(auth);
     expect(meal.timing).toBeNull();
 
-    for (const [daysAgo, prepMinutes, cookMinutes] of [
-      [0, 10, 40],
-      [3, 20, 55],
-      [9, 15, 30],
+    for (const [daysAgo, prepSpeed, cookSpeed] of [
+      [0, 'quick', 'medium'],
+      [3, 'quick', 'medium'],
+      [9, 'medium', 'medium'],
     ] as const) {
       const date = addDays(today, -daysAgo);
       await plan(auth, date, { mealId: meal.id });
-      const res = await logTimes(auth, date, { prepMinutes, cookMinutes }).expect(200);
-      expect(NightSchema.parse(res.body).dinner).toMatchObject({ prepMinutes, cookMinutes });
+      const res = await logTimes(auth, date, { prepSpeed, cookSpeed }).expect(200);
+      expect(NightSchema.parse(res.body).dinner).toMatchObject({
+        prepSpeed,
+        cookSpeed,
+        prepMinutes: null,
+        cookMinutes: null,
+      });
     }
 
+    // Speeds stand in for their typical minutes: prep (5 + 5 + 15) / 3, cooking 30.
     expect((await getMeal(auth, meal.id)).timing).toEqual({
-      prep: { averageMinutes: 15, fewestMinutes: 10, mostMinutes: 20, timesLogged: 3 },
-      cooking: { averageMinutes: 42, fewestMinutes: 30, mostMinutes: 55, timesLogged: 3 },
-      totalMinutes: 57,
-    });
-
-    // Removing tonight's cooking time keeps its prep time and the other nights' times.
-    await logTimes(auth, today, { cookMinutes: null }).expect(200);
-    expect((await getMeal(auth, meal.id)).timing).toMatchObject({
-      prep: { averageMinutes: 15, timesLogged: 3 },
-      cooking: { averageMinutes: 43, timesLogged: 2 },
-      totalMinutes: 58,
+      prep: { speed: 'quick', averageMinutes: 8, timesLogged: 3 },
+      cooking: { speed: 'medium', averageMinutes: 30, timesLogged: 3 },
+      totalMinutes: 38,
+      speed: 'medium',
     });
   });
 
-  it('logs one kind of time on its own, keeping the other', async () => {
+  it('takes exact minutes when known, and sets the speed from them', async () => {
     const { auth, today } = await asNewUser();
     const meal = await createMeal(auth);
     await plan(auth, today, { mealId: meal.id });
 
-    await logTimes(auth, today, { cookMinutes: 25 }).expect(200);
-    const res = await logTimes(auth, today, { prepMinutes: 0 }).expect(200);
-    expect(NightSchema.parse(res.body).dinner).toMatchObject({ prepMinutes: 0, cookMinutes: 25 });
+    const res = await logTimes(auth, today, { prepMinutes: 0, cookMinutes: 50 }).expect(200);
+    expect(NightSchema.parse(res.body).dinner).toMatchObject({
+      prepSpeed: 'none',
+      cookSpeed: 'long',
+      prepMinutes: 0,
+      cookMinutes: 50,
+    });
     expect((await getMeal(auth, meal.id)).timing).toMatchObject({
-      prep: { averageMinutes: 0 },
-      cooking: { averageMinutes: 25 },
-      totalMinutes: 25,
+      cooking: { speed: 'long', averageMinutes: 50 },
+      speed: 'long',
     });
 
-    // Only cooking logged on a meal: its total is the cooking time.
-    const other = await createMeal(auth);
-    await plan(auth, addDays(today, -1), { mealId: other.id });
-    await logTimes(auth, addDays(today, -1), { cookMinutes: 35 }).expect(200);
-    expect((await getMeal(auth, other.id)).timing).toEqual({
-      prep: null,
-      cooking: { averageMinutes: 35, fewestMinutes: 35, mostMinutes: 35, timesLogged: 1 },
-      totalMinutes: 35,
+    // A new speed on its own drops minutes that no longer fit it...
+    const quicker = await logTimes(auth, today, { cookSpeed: 'medium' }).expect(200);
+    expect(NightSchema.parse(quicker.body).dinner).toMatchObject({
+      cookSpeed: 'medium',
+      cookMinutes: null,
+      prepMinutes: 0,
+    });
+    // ...but keeps ones that do.
+    await logTimes(auth, today, { cookMinutes: 40 }).expect(200);
+    const same = await logTimes(auth, today, { cookSpeed: 'medium' }).expect(200);
+    expect(NightSchema.parse(same.body).dinner).toMatchObject({ cookMinutes: 40 });
+
+    // Removing the exact minutes keeps the speed; a null speed removes the part.
+    const noMinutes = await logTimes(auth, today, { cookMinutes: null }).expect(200);
+    expect(NightSchema.parse(noMinutes.body).dinner).toMatchObject({
+      cookSpeed: 'medium',
+      cookMinutes: null,
+    });
+    const removed = await logTimes(auth, today, { prepSpeed: null }).expect(200);
+    expect(NightSchema.parse(removed.body).dinner).toMatchObject({
+      prepSpeed: null,
+      prepMinutes: null,
+      cookSpeed: 'medium',
+    });
+  });
+
+  it('reads nights timed in minutes before speeds existed', async () => {
+    const { auth, today } = await asNewUser();
+    const meal = await createMeal(auth);
+    const night = await plan(auth, today, { mealId: meal.id });
+    if (!night.dinner) throw new Error('expected a dinner');
+    // As stored before this change: minutes only.
+    await db.orm.public.Dinner.where({ date: today, mealId: meal.id })
+      .select('id')
+      .update({ prepMinutes: 12, cookMinutes: 15 });
+    const res = await request(app)
+      .get(`/plan/nights/${today}`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(NightSchema.parse(res.body).dinner).toMatchObject({
+      prepSpeed: 'medium',
+      cookSpeed: 'quick',
+    });
+    expect((await getMeal(auth, meal.id)).timing).toMatchObject({
+      prep: { speed: 'medium', averageMinutes: 12 },
+      cooking: { speed: 'quick', averageMinutes: 15 },
+      speed: 'medium',
     });
   });
 
@@ -109,14 +150,19 @@ describe('dinner times', () => {
     const { auth, today } = await asNewUser();
     const [first, second] = [await createMeal(auth), await createMeal(auth)];
     await plan(auth, today, { mealId: first.id });
-    await logTimes(auth, today, { prepMinutes: 10, cookMinutes: 25 }).expect(200);
+    await logTimes(auth, today, { prepSpeed: 'quick', cookMinutes: 25 }).expect(200);
 
     // Same meal, new note: the times stay.
     const kept = await plan(auth, today, { mealId: first.id, note: 'Doubled it' });
-    expect(kept.dinner).toMatchObject({ prepMinutes: 10, cookMinutes: 25 });
+    expect(kept.dinner).toMatchObject({ prepSpeed: 'quick', cookMinutes: 25 });
 
     const changed = await plan(auth, today, { mealId: second.id });
-    expect(changed.dinner).toMatchObject({ prepMinutes: null, cookMinutes: null });
+    expect(changed.dinner).toMatchObject({
+      prepSpeed: null,
+      cookSpeed: null,
+      prepMinutes: null,
+      cookMinutes: null,
+    });
     expect((await getMeal(auth, first.id)).timing).toBeNull();
   });
 
@@ -125,22 +171,29 @@ describe('dinner times', () => {
     const meal = await createMeal(auth);
     const tomorrow = addDays(today, 1);
     await plan(auth, tomorrow, { mealId: meal.id });
-    const future = await logTimes(auth, tomorrow, { cookMinutes: 30 }).expect(400);
+    const future = await logTimes(auth, tomorrow, { cookSpeed: 'quick' }).expect(400);
     expect(ApiErrorSchema.parse(future.body).error.code).toBe('not_yet');
 
     await plan(auth, today, { note: 'Eating out' });
-    const noteOnly = await logTimes(auth, today, { cookMinutes: 30 }).expect(400);
+    const noteOnly = await logTimes(auth, today, { cookSpeed: 'quick' }).expect(400);
     expect(ApiErrorSchema.parse(noteOnly.body).error.code).toBe('no_meal');
 
-    const empty = await logTimes(auth, addDays(today, -1), { cookMinutes: 30 }).expect(400);
+    const empty = await logTimes(auth, addDays(today, -1), { cookSpeed: 'quick' }).expect(400);
     expect(ApiErrorSchema.parse(empty.body).error.code).toBe('no_meal');
   });
 
-  it('rejects times that aren’t whole minutes from 0 to 600, or no times at all', async () => {
+  it('rejects unknown speeds, bad minutes, or nothing at all', async () => {
     const { auth, today } = await asNewUser();
     const meal = await createMeal(auth);
     await plan(auth, today, { mealId: meal.id });
-    for (const body of [{ cookMinutes: -1 }, { prepMinutes: 601 }, { cookMinutes: 12.5 }, {}]) {
+    for (const body of [
+      { cookSpeed: 'none' },
+      { prepSpeed: 'slow' },
+      { cookMinutes: -1 },
+      { prepMinutes: 601 },
+      { cookMinutes: 12.5 },
+      {},
+    ]) {
       await logTimes(auth, today, body).expect(400);
     }
   });
@@ -149,41 +202,46 @@ describe('dinner times', () => {
     const owner = await asNewUser();
     const meal = await createMeal(owner.auth);
     await plan(owner.auth, owner.today, { mealId: meal.id });
-    await logTimes(owner.auth, owner.today, { cookMinutes: 30 }).expect(200);
+    await logTimes(owner.auth, owner.today, { cookSpeed: 'quick' }).expect(200);
 
     const other = await asNewUser();
-    await logTimes(other.auth, owner.today, { cookMinutes: 90 }).expect(400);
-    expect((await getMeal(owner.auth, meal.id)).timing?.totalMinutes).toBe(30);
+    await logTimes(other.auth, owner.today, { cookSpeed: 'long' }).expect(400);
+    expect((await getMeal(owner.auth, meal.id)).timing?.speed).toBe('quick');
   });
 
-  it('finds quick meals by their usual total time', async () => {
+  it('finds quick meals, and meals that aren’t long', async () => {
     const { auth, today } = await asNewUser();
     const quick = await createMeal(auth, unique('Quick'));
-    // Quick to cook, but with long prep: too slow for 30 minutes in total.
-    const prepHeavy = await createMeal(auth, unique('Marinated'));
+    const medium = await createMeal(auth, unique('Medium'));
+    // Quick to cook, but a long marinade: a long meal.
+    const marinated = await createMeal(auth, unique('Marinated'));
     const untimed = await createMeal(auth, unique('Untimed'));
-    await plan(auth, today, { mealId: quick.id });
-    await logTimes(auth, today, { prepMinutes: 5, cookMinutes: 20 }).expect(200);
-    await plan(auth, addDays(today, -1), { mealId: prepHeavy.id });
-    await logTimes(auth, addDays(today, -1), { prepMinutes: 40, cookMinutes: 10 }).expect(200);
+    for (const [daysAgo, meal, times] of [
+      [0, quick, { prepSpeed: 'none', cookSpeed: 'quick' }],
+      [1, medium, { prepSpeed: 'quick', cookSpeed: 'medium' }],
+      [2, marinated, { prepSpeed: 'long', cookSpeed: 'quick' }],
+    ] as const) {
+      await plan(auth, addDays(today, -daysAgo), { mealId: meal.id });
+      await logTimes(auth, addDays(today, -daysAgo), times).expect(200);
+    }
 
-    const listed = await request(app)
-      .get('/meals?maxMinutes=30')
-      .set('Authorization', auth)
-      .expect(200);
-    const ids = MealSchema.array()
-      .parse(listed.body)
-      .map((meal) => meal.id);
-    expect(ids).toContain(quick.id);
-    expect(ids).not.toContain(prepHeavy.id);
-    expect(ids).not.toContain(untimed.id);
+    const ids = async (pace: string) =>
+      MealSchema.array()
+        .parse((await request(app).get(`/meals?pace=${pace}`).set('Authorization', auth)).body)
+        .map((meal) => meal.id);
+    const quickIds = await ids('quick');
+    expect(quickIds).toContain(quick.id);
+    for (const id of [medium.id, marinated.id, untimed.id]) expect(quickIds).not.toContain(id);
+    const notLongIds = await ids('not_long');
+    expect(notLongIds).toEqual(expect.arrayContaining([quick.id, medium.id]));
+    for (const id of [marinated.id, untimed.id]) expect(notLongIds).not.toContain(id);
 
     // Suggestions for next week (this week's nights are planned), quick meals only.
     const suggested = await request(app)
-      .get(`/meals/suggestions?count=5&maxMinutes=30&date=${addDays(today, 7)}`)
+      .get(`/meals/suggestions?count=5&pace=quick&date=${addDays(today, 7)}`)
       .set('Authorization', auth)
       .expect(200);
     const suggestions = SuggestionSchema.array().parse(suggested.body);
-    expect(suggestions.map((s) => [s.meal.id, s.usualMinutes])).toEqual([[quick.id, 25]]);
+    expect(suggestions.map((s) => [s.meal.id, s.speed])).toEqual([[quick.id, 'quick']]);
   });
 });

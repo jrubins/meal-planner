@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'891243ddb21d025669ed3df97f4544bb9a63b968e10a7d0ce2deab157ab3e089'>;
+  StorageHashBase<'a7c117f1fa84f2615abcf7f22ca8f2cd3aee886e80a320eee0543b9ea0a89383'>;
 export type ExecutionHash =
   ExecutionHashBase<'167c022c16f97340aaa8aafd1d91434c1f662492b5aabc3baac56449a88f756d'>;
 export type ProfileHash =
@@ -311,6 +311,7 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 export namespace Models {
   export type public_Dinner = {
     cookMinutes: FieldOutputTypes['public']['Dinner']['cookMinutes'];
+    cookSpeed: FieldOutputTypes['public']['Dinner']['cookSpeed'];
     createdAt: FieldOutputTypes['public']['Dinner']['createdAt'];
     date: FieldOutputTypes['public']['Dinner']['date'];
     householdId: FieldOutputTypes['public']['Dinner']['householdId'];
@@ -318,6 +319,7 @@ export namespace Models {
     mealId: FieldOutputTypes['public']['Dinner']['mealId'];
     note: FieldOutputTypes['public']['Dinner']['note'];
     prepMinutes: FieldOutputTypes['public']['Dinner']['prepMinutes'];
+    prepSpeed: FieldOutputTypes['public']['Dinner']['prepSpeed'];
     updatedAt: FieldOutputTypes['public']['Dinner']['updatedAt'];
     updatedByUserId: FieldOutputTypes['public']['Dinner']['updatedByUserId'];
     meal: public_Meal | null;
@@ -436,6 +438,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly cookSpeed: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -481,6 +489,12 @@ type ContractBase = Omit<
                 readonly prepMinutes: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly prepSpeed: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -1040,6 +1054,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly cookSpeed: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1072,6 +1090,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly prepSpeed: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1101,6 +1123,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly cookMinutes: { readonly column: 'cookMinutes' };
+                readonly cookSpeed: { readonly column: 'cookSpeed' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly date: { readonly column: 'date' };
                 readonly householdId: { readonly column: 'householdId' };
@@ -1108,6 +1131,7 @@ type ContractBase = Omit<
                 readonly mealId: { readonly column: 'mealId' };
                 readonly note: { readonly column: 'note' };
                 readonly prepMinutes: { readonly column: 'prepMinutes' };
+                readonly prepSpeed: { readonly column: 'prepSpeed' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly updatedByUserId: { readonly column: 'updatedByUserId' };
               };
