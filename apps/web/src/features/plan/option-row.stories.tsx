@@ -4,8 +4,8 @@ import { ME, MEMBERS, VOTING_NIGHT } from '@/test/sample-data';
 import { withRouter } from '@/test/story-router';
 import { OptionRow } from './option-row';
 
-const [liked, disliked] = VOTING_NIGHT.options;
-if (!liked || !disliked) throw new Error('sample options missing');
+const [liked, fine, disliked] = VOTING_NIGHT.options;
+if (!liked || !fine || !disliked) throw new Error('sample options missing');
 
 const meta = {
   title: 'Plan/OptionRow',
@@ -32,7 +32,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Sam voted it down; I haven't voted. */
+/** Sam said yuck; I haven't voted. */
 export const NotVoted: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -41,14 +41,28 @@ export const NotVoted: Story = {
       'href',
       `/meals/${disliked.meal.id}`,
     );
-    await userEvent.click(canvas.getByRole('button', { name: 'Thumbs up for Mushroom risotto' }));
-    await expect(args.onVote).toHaveBeenCalledWith('up');
+    await expect(canvas.getByRole('img', { name: 'yuck' })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Meh for Mushroom risotto' }));
+    await expect(args.onVote).toHaveBeenCalledWith('meh');
     await userEvent.click(canvas.getByRole('button', { name: 'Remove option Mushroom risotto' }));
     await expect(args.onRemove).toHaveBeenCalled();
   },
 };
 
-export const VotedUp: Story = { args: { option: liked } };
+/** Sam and I both said yum. */
+export const VotedYum: Story = { args: { option: liked } };
+
+/** I said meh. */
+export const VotedMeh: Story = {
+  args: { option: fine },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Meh for Thai green curry' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  },
+};
 
 export const Picked: Story = { args: { option: { ...liked, chosen: true } } };
 

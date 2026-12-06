@@ -7,7 +7,8 @@ import { CookSpeedSchema, PrepSpeedSchema } from './speeds.ts';
 // The weekly plan: one chosen dinner per night, plus options proposed for a night that each
 // member votes on with a thumbs up or down.
 
-export const VoteValueSchema = z.enum(['up', 'down']);
+/** How a member feels about an option: 😋 yum, 😐 meh or 🤢 yuck. */
+export const VoteValueSchema = z.enum(['yum', 'meh', 'yuck']);
 export type VoteValue = z.infer<typeof VoteValueSchema>;
 
 export const OptionVoteSchema = z.object({
@@ -43,6 +44,7 @@ export const NightSchema = z.object({
   date: CalendarDateSchema,
   /** The chosen dinner, or null when nothing is planned. */
   dinner: DinnerSchema.nullable(),
+  /** Most wanted first: fewest yucks, then most yums, then in the order proposed. */
   options: DinnerOptionSchema.array(),
 });
 export type Night = z.infer<typeof NightSchema>;
@@ -110,7 +112,11 @@ export const AddOptionsSchema = z.object({
 export type AddOptions = z.infer<typeof AddOptionsSchema>;
 
 export const VoteSchema = z.object({
-  vote: z.enum(['up', 'down', 'none']).describe('"none" removes your vote'),
+  vote: z
+    .enum(['yum', 'meh', 'yuck', 'none'])
+    .describe(
+      '"yum" (😋 want it), "meh" (😐 fine either way), "yuck" (🤢 no thanks); "none" removes your vote',
+    ),
 });
 export type Vote = z.infer<typeof VoteSchema>;
 

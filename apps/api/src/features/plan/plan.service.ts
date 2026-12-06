@@ -24,7 +24,21 @@ import { HttpError, notFound } from '../../lib/http-error.ts';
 import type { HouseholdContext, HouseholdService } from '../household/household.service.ts';
 import type { MealsService } from '../meals/meals.service.ts';
 
-const toVoteValue = (value: string): VoteValue => (value === 'down' ? 'down' : 'up');
+/** A stored vote: "yum", "meh" or "yuck" (votes from before the faces were "up" or "down"). */
+function toVoteValue(value: string): VoteValue {
+  if (value === 'meh') return 'meh';
+  return value === 'down' || value === 'yuck' ? 'yuck' : 'yum';
+}
+
+/**
+ * Options in the order the household wants them: fewest yucks first (one yuck sinks a meal
+ * below the ones nobody minds), then most yums, then the order they were proposed.
+ */
+function byPreference(a: DinnerOption, b: DinnerOption): number {
+  const count = (option: DinnerOption, value: VoteValue) =>
+    option.votes.filter((v) => v.value === value).length;
+  return count(a, 'yuck') - count(b, 'yuck') || count(b, 'yum') - count(a, 'yum');
+}
 
 /**
  * The weekly dinner plan: the chosen dinner for each night, options proposed for a night,
@@ -110,20 +124,23 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
               cookMinutes: dinner.cookMinutes,
             }
           : null,
-        options: nightOptions.flatMap((o): DinnerOption[] => {
-          const optionMeal = meal(o.mealId);
-          if (!optionMeal) return [];
-          return [
-            {
-              id: o.id,
-              date,
-              meal: optionMeal,
-              proposedByUserId: o.proposedByUserId,
-              votes: o.votes.map((v) => ({ userId: v.userId, value: toVoteValue(v.value) })),
-              chosen: dinner?.mealId === o.mealId,
-            },
-          ];
-        }),
+        options: nightOptions
+          .flatMap((o): DinnerOption[] => {
+            const optionMeal = meal(o.mealId);
+            if (!optionMeal) return [];
+            return [
+              {
+                id: o.id,
+                date,
+                meal: optionMeal,
+                proposedByUserId: o.proposedByUserId,
+                votes: o.votes.map((v) => ({ userId: v.userId, value: toVoteValue(v.value) })),
+                chosen: dinner?.mealId === o.mealId,
+              },
+            ];
+          })
+          // A stable sort, so equally liked options keep the order they were proposed in.
+          .sort(byPreference),
       };
     });
   }

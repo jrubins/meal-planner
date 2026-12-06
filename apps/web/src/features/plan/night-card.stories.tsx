@@ -64,13 +64,15 @@ export const Voting: Story = {
   args: { night: VOTING_NIGHT },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const up = canvas.getByRole('button', { name: 'Thumbs up for Fish tacos' });
-    await expect(up).toHaveAttribute('aria-pressed', 'true');
-    // Pressing a pressed thumb takes the vote back.
-    await userEvent.click(up);
+    const yum = canvas.getByRole('button', { name: 'Yum for Fish tacos' });
+    await expect(yum).toHaveAttribute('aria-pressed', 'true');
+    // Pressing my face again takes the vote back.
+    await userEvent.click(yum);
     await expect(args.onVote).toHaveBeenCalledWith(11, 'none');
-    await userEvent.click(canvas.getByRole('button', { name: 'Thumbs down for Mushroom risotto' }));
-    await expect(args.onVote).toHaveBeenCalledWith(12, 'down');
+    await userEvent.click(canvas.getByRole('button', { name: 'Yuck for Mushroom risotto' }));
+    await expect(args.onVote).toHaveBeenCalledWith(12, 'yuck');
+    await userEvent.click(canvas.getByRole('button', { name: 'Yum for Thai green curry' }));
+    await expect(args.onVote).toHaveBeenCalledWith(13, 'yum');
     await userEvent.click(canvas.getByRole('button', { name: 'Pick Fish tacos' }));
     await expect(args.onChoose).toHaveBeenCalledWith(11);
   },
