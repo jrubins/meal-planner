@@ -7,8 +7,8 @@ import { CookSpeedSchema, PrepSpeedSchema } from './speeds.ts';
 // The weekly plan: one chosen dinner per night, plus options proposed for a night that each
 // member votes on with a thumbs up or down.
 
-/** How a member feels about an option: 😋 yum, 😐 meh or 🤢 yuck. */
-export const VoteValueSchema = z.enum(['yum', 'meh', 'yuck']);
+/** How a member feels about an option: 😋 yay, 🤔 thinking about it, or 📅 a later date. */
+export const VoteValueSchema = z.enum(['yay', 'maybe', 'later']);
 export type VoteValue = z.infer<typeof VoteValueSchema>;
 
 export const OptionVoteSchema = z.object({
@@ -44,7 +44,7 @@ export const NightSchema = z.object({
   date: CalendarDateSchema,
   /** The chosen dinner, or null when nothing is planned. */
   dinner: DinnerSchema.nullable(),
-  /** Most wanted first: fewest yucks, then most yums, then in the order proposed. */
+  /** Most wanted first: fewest "later", then most "yay", then in the order proposed. */
   options: DinnerOptionSchema.array(),
 });
 export type Night = z.infer<typeof NightSchema>;
@@ -123,9 +123,9 @@ export type SwapNightsResult = z.infer<typeof SwapNightsResultSchema>;
 
 export const VoteSchema = z.object({
   vote: z
-    .enum(['yum', 'meh', 'yuck', 'none'])
+    .enum(['yay', 'maybe', 'later', 'none'])
     .describe(
-      '"yum" (😋 want it), "meh" (😐 fine either way), "yuck" (🤢 no thanks); "none" removes your vote',
+      '"yay" (😋 want it), "maybe" (🤔 thinking about it), "later" (📅 not this time: save it for a later date); "none" removes your vote',
     ),
 });
 export type Vote = z.infer<typeof VoteSchema>;

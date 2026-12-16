@@ -162,38 +162,40 @@ describe('dinner options and votes', () => {
         .expect(200)
         .then((res) => NightSchema.parse(res.body).options[0]?.votes);
 
-    await vote(owner.auth, 'yum');
-    expect(await vote(partner.auth, 'yuck')).toEqual([
-      { userId: owner.userId, value: 'yum' },
-      { userId: partner.userId, value: 'yuck' },
+    await vote(owner.auth, 'yay');
+    expect(await vote(partner.auth, 'later')).toEqual([
+      { userId: owner.userId, value: 'yay' },
+      { userId: partner.userId, value: 'later' },
     ]);
-    expect(await vote(partner.auth, 'meh')).toEqual([
-      { userId: owner.userId, value: 'yum' },
-      { userId: partner.userId, value: 'meh' },
+    expect(await vote(partner.auth, 'maybe')).toEqual([
+      { userId: owner.userId, value: 'yay' },
+      { userId: partner.userId, value: 'maybe' },
     ]);
-    expect(await vote(owner.auth, 'none')).toEqual([{ userId: partner.userId, value: 'meh' }]);
-    // The old thumbs are no longer votes.
-    await request(app)
-      .put(`/plan/options/${option.id}/vote`)
-      .set('Authorization', owner.auth)
-      .send({ vote: 'up' })
-      .expect(400);
+    expect(await vote(owner.auth, 'none')).toEqual([{ userId: partner.userId, value: 'maybe' }]);
+    // Earlier vote names (thumbs, then faces) are no longer accepted.
+    for (const old of ['up', 'yum', 'yuck']) {
+      await request(app)
+        .put(`/plan/options/${option.id}/vote`)
+        .set('Authorization', owner.auth)
+        .send({ vote: old })
+        .expect(400);
+    }
   });
 
-  it('lists options most wanted first: fewest yucks, then most yums', async () => {
+  it('lists options most wanted first: fewest "later", then most "yay"', async () => {
     const { auth } = await asNewUser();
-    const [yucked, unvoted, liked, meh] = [
+    const [later, unvoted, liked, maybe] = [
       await createMeal(auth),
       await createMeal(auth),
       await createMeal(auth),
       await createMeal(auth),
     ];
-    const night = await propose(auth, '2026-11-30', [yucked.id, unvoted.id, liked.id, meh.id]);
+    const night = await propose(auth, '2026-11-30', [later.id, unvoted.id, liked.id, maybe.id]);
     const optionFor = (mealId: number) => night.options.find((o) => o.meal.id === mealId)?.id;
     for (const [mealId, value] of [
-      [yucked.id, 'yuck'],
-      [liked.id, 'yum'],
-      [meh.id, 'meh'],
+      [later.id, 'later'],
+      [liked.id, 'yay'],
+      [maybe.id, 'maybe'],
     ] as const) {
       await request(app)
         .put(`/plan/options/${optionFor(mealId)}/vote`)
@@ -205,33 +207,42 @@ describe('dinner options and votes', () => {
       .get('/plan/nights/2026-11-30')
       .set('Authorization', auth)
       .expect(200);
-    // Unvoted and meh tie, so they keep the order they were proposed in.
+    // Unvoted and "thinking about it" tie, so they keep the order they were proposed in.
     expect(NightSchema.parse(res.body).options.map((o) => o.meal.id)).toEqual([
       liked.id,
       unvoted.id,
-      meh.id,
-      yucked.id,
+      maybe.id,
+      later.id,
     ]);
   });
 
-  it('reads votes from before the faces as yum (thumbs up) and yuck (thumbs down)', async () => {
+  it('reads earlier votes (thumbs, then faces) as yay, maybe or later', async () => {
     const { auth, userId } = await asNewUser();
-    const [up, down] = [await createMeal(auth), await createMeal(auth)];
-    const night = await propose(auth, '2026-12-01', [down.id, up.id]);
-    for (const option of night.options) {
-      await db.orm.public.OptionVote.create({
-        optionId: option.id,
-        userId,
-        value: option.meal.id === up.id ? 'up' : 'down',
-      });
+    const stored = ['up', 'yum', 'meh', 'down', 'yuck'] as const;
+    const meals: Meal[] = [];
+    while (meals.length < stored.length) meals.push(await createMeal(auth));
+    const night = await propose(
+      auth,
+      '2026-12-01',
+      meals.map((meal) => meal.id),
+    );
+    for (const [i, value] of stored.entries()) {
+      const option = night.options.find((o) => o.meal.id === meals[i]?.id);
+      if (!option) throw new Error('expected an option');
+      await db.orm.public.OptionVote.create({ optionId: option.id, userId, value });
     }
     const res = await request(app)
       .get('/plan/nights/2026-12-01')
       .set('Authorization', auth)
       .expect(200);
-    expect(NightSchema.parse(res.body).options.map((o) => [o.meal.id, o.votes[0]?.value])).toEqual([
-      [up.id, 'yum'],
-      [down.id, 'yuck'],
+    const voteFor = (mealId: number | undefined) =>
+      NightSchema.parse(res.body).options.find((o) => o.meal.id === mealId)?.votes[0]?.value;
+    expect(meals.map((meal) => voteFor(meal.id))).toEqual([
+      'yay',
+      'yay',
+      'maybe',
+      'later',
+      'later',
     ]);
   });
 
@@ -274,7 +285,7 @@ describe('dinner options and votes', () => {
     await request(app)
       .put(`/plan/options/${option?.id}/vote`)
       .set('Authorization', other.auth)
-      .send({ vote: 'yuck' })
+      .send({ vote: 'later' })
       .expect(404);
     await request(app)
       .delete(`/plan/options/${option?.id}`)

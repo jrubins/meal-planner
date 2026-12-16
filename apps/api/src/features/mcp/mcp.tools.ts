@@ -35,7 +35,7 @@ const INSTRUCTIONS = `Dinner planner for a household (usually a couple) who plan
 
 - Each night has at most one chosen dinner: a meal from the household's library, a note ("eating out", "leftovers"), or both.
 - To move a plan to another day, or swap two days ("let's do Thursday's dinner on Tuesday"), use swap_nights: the dinner and the options move together.
-- Anyone can propose several meals as options for a night; each member votes on each option with a face: yum 😋 (want it), meh 😐 (fine either way) or yuck 🤢 (no thanks). Options come most wanted first (fewest yucks, then most yums). Choosing an option makes it that night's dinner.
+- Anyone can propose several meals as options for a night; each member votes on each option: yay 😋 (want it), maybe 🤔 (thinking about it) or later 📅 (not this time: save it for a later date). Options come most wanted first (fewest "later", then most "yay"). Choosing an option makes it that night's dinner.
 - Dates are calendar dates (YYYY-MM-DD) in the household's time zone. Call get_household or get_week first to learn today's date and the week's dates; never guess them.
 - Meals can be referred to by mealId or by exact name (mealName, case-insensitive). A meal must exist before it is planned: if a name is not found, offer to create it with create_meal.
 - For inspiration, suggest_meals favours meals not eaten recently and skips ones already in the week; shuffle_week adds suggested options to every empty night for the household to vote on.
@@ -233,7 +233,7 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
     {
       title: 'Vote on option',
       description:
-        'Vote on an option as the signed-in user: "yum" (😋 want it), "meh" (😐 fine either way), "yuck" (🤢 no thanks), or "none" to take the vote back. Replaces their earlier vote on it.',
+        'Vote on an option as the signed-in user: "yay" (😋 want it), "maybe" (🤔 thinking about it), "later" (📅 not this time, a later date), or "none" to take the vote back. Replaces their earlier vote on it.',
       inputSchema: z.object({ optionId: z.number().int().positive(), ...VoteSchema.shape }),
       outputSchema: NightSchema,
     },

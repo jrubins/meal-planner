@@ -100,12 +100,12 @@ describe('MCP endpoint', () => {
       (
         await client.callTool({
           name: 'vote_on_option',
-          arguments: { optionId: option.id, vote: 'yum' },
+          arguments: { optionId: option.id, vote: 'yay' },
         })
       ).structuredContent,
     );
     expect(voted.options.find((o) => o.id === option.id)?.votes.map((v) => v.value)).toEqual([
-      'yum',
+      'yay',
     ]);
 
     const chosen = NightSchema.parse(
