@@ -77,7 +77,7 @@ export const PLANNED_NIGHT: Night = {
   options: [],
 };
 
-/** Options as the API orders them: most wanted first, the yuck last. */
+/** Options as the API orders them: most wanted first, the "later date" last. */
 export const VOTING_NIGHT: Night = {
   date: '2026-11-25',
   dinner: null,
@@ -88,8 +88,8 @@ export const VOTING_NIGHT: Night = {
       meal: summary(TACOS),
       proposedByUserId: 'user-sam',
       votes: [
-        { userId: 'user-sam', value: 'yum' },
-        { userId: ME, value: 'yum' },
+        { userId: 'user-sam', value: 'yay' },
+        { userId: ME, value: 'yay' },
       ],
       chosen: false,
     },
@@ -98,7 +98,7 @@ export const VOTING_NIGHT: Night = {
       date: '2026-11-25',
       meal: summary(CURRY),
       proposedByUserId: ME,
-      votes: [{ userId: ME, value: 'meh' }],
+      votes: [{ userId: ME, value: 'maybe' }],
       chosen: false,
     },
     {
@@ -106,7 +106,7 @@ export const VOTING_NIGHT: Night = {
       date: '2026-11-25',
       meal: summary(RISOTTO),
       proposedByUserId: 'user-sam',
-      votes: [{ userId: 'user-sam', value: 'yuck' }],
+      votes: [{ userId: 'user-sam', value: 'later' }],
       chosen: false,
     },
   ],

@@ -17,15 +17,16 @@ interface OptionRowProps {
 
 /** The three votes: their face, name, and how the button looks when it's mine. */
 const FACE = {
-  yum: { emoji: '😋', label: 'Yum', pressed: 'bg-vote-up/15 hover:bg-vote-up/25' },
-  meh: { emoji: '😐', label: 'Meh', pressed: 'bg-secondary hover:bg-secondary' },
-  yuck: { emoji: '🤢', label: 'Yuck', pressed: 'bg-vote-down/15 hover:bg-vote-down/25' },
+  yay: { emoji: '😋', label: 'Yay', pressed: 'bg-vote-up/15 hover:bg-vote-up/25' },
+  maybe: { emoji: '🤔', label: 'Thinking about it', pressed: 'bg-secondary hover:bg-secondary' },
+  // Not a no, just not this time: a neutral tint rather than red.
+  later: { emoji: '📅', label: 'Later date', pressed: 'bg-primary/10 hover:bg-primary/15' },
 } satisfies Record<VoteValue, { emoji: string; label: string; pressed: string }>;
 
 /** Button order, best to worst. */
-const FACES = (['yum', 'meh', 'yuck'] as const).map((value) => ({ value, ...FACE[value] }));
+const FACES = (['yay', 'maybe', 'later'] as const).map((value) => ({ value, ...FACE[value] }));
 
-/** One proposed meal for a night: everyone's votes, my yum / meh / yuck, and pick/remove. */
+/** One proposed meal for a night: everyone's votes, my yay / thinking / later, and pick/remove. */
 export function OptionRow({ option, me, members, onVote, onChoose, onRemove }: OptionRowProps) {
   const myVote = option.votes.find((v) => v.userId === me)?.value;
   const others = option.votes.filter((v) => v.userId !== me);
