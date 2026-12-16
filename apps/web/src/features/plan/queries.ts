@@ -1,6 +1,7 @@
 import {
   NightSchema,
   ShuffleWeekResultSchema,
+  SwapNightsResultSchema,
   WeekSchema,
   type LogDinnerTimes,
   type SetDinner,
@@ -43,6 +44,15 @@ export const useLogTimes = () =>
     apiRequest(`/plan/nights/${date}/times`, NightSchema, {
       method: 'PUT',
       body: JSON.stringify(input),
+    }),
+  );
+
+/** Trades two nights' plans (dinner and options); an empty night just receives the other's. */
+export const useSwapNights = () =>
+  usePlanMutation(({ date, other }: { date: string; other: string }) =>
+    apiRequest(`/plan/nights/${date}/swap`, SwapNightsResultSchema, {
+      method: 'POST',
+      body: JSON.stringify({ with: other }),
     }),
   );
 

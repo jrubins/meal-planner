@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { householdQueryOptions } from '@/features/household/queries';
 import { fetchSuggestions, mealsQueryOptions, useCreateMeal } from '@/features/meals/queries';
 import { MealPickerDialog, type PickerMode } from '@/features/plan/meal-picker-dialog';
+import { MoveNightDialog } from '@/features/plan/move-night-dialog';
 import { NightCard } from '@/features/plan/night-card';
 import {
   useAddOptions,
@@ -16,6 +17,7 @@ import {
   useRemoveOption,
   useSetDinner,
   useShuffleWeek,
+  useSwapNights,
   useVote,
   weekQueryOptions,
 } from '@/features/plan/queries';
@@ -34,6 +36,7 @@ export function WeekPage({ date }: WeekPageProps) {
   const { data: week } = useSuspenseQuery(weekQueryOptions(date));
   const { data: household } = useSuspenseQuery(householdQueryOptions);
   const meals = useQuery(mealsQueryOptions);
+  const [moving, setMoving] = useState<string | null>(null);
   const [picker, setPicker] = useState<{ date: string; mode: PickerMode } | null>(null);
   const [shuffles, setShuffles] = useState<Shuffles>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -46,12 +49,14 @@ export function WeekPage({ date }: WeekPageProps) {
   const vote = useVote();
   const choose = useChooseOption();
   const shuffleWeek = useShuffleWeek();
+  const swapNights = useSwapNights();
   const createMeal = useCreateMeal();
 
   const isThisWeek = week.start <= week.today && week.today <= week.end;
   const planned = week.nights.filter((n) => n.dinner).length;
   const emptyNights = week.nights.filter((n) => !n.dinner && n.options.length === 0).length;
   const pickerNight = week.nights.find((n) => n.date === picker?.date);
+  const movingNight = week.nights.find((n) => n.date === moving);
 
   async function shuffle(night: string) {
     const seen = shuffles[night]?.seen ?? [];
@@ -149,6 +154,7 @@ export function WeekPage({ date }: WeekPageProps) {
             onPlan={() => setPicker({ date: night.date, mode: 'dinner' })}
             onAddOptions={() => setPicker({ date: night.date, mode: 'options' })}
             onShuffle={() => void shuffle(night.date)}
+            onMove={() => setMoving(night.date)}
             onClearDinner={() => clearDinner.mutate(night.date)}
             onVote={(optionId, value) => vote.mutate({ optionId, vote: value })}
             onChoose={(optionId) => choose.mutate(optionId)}
@@ -168,6 +174,17 @@ export function WeekPage({ date }: WeekPageProps) {
           />
         ))}
       </div>
+
+      {movingNight ? (
+        <MoveNightDialog
+          open
+          onOpenChange={(open) => (open ? undefined : setMoving(null))}
+          night={movingNight}
+          nights={week.nights}
+          today={week.today}
+          onMove={(other) => swapNights.mutateAsync({ date: movingNight.date, other })}
+        />
+      ) : null}
 
       {picker ? (
         <MealPickerDialog

@@ -57,6 +57,7 @@ describe('MCP endpoint', () => {
         'adjust_recipe_steps',
         'generate_meal_photo',
         'log_dinner_times',
+        'swap_nights',
       ]),
     );
     expect(client.getInstructions()).toContain('YYYY-MM-DD');

@@ -111,6 +111,16 @@ export const AddOptionsSchema = z.object({
 });
 export type AddOptions = z.infer<typeof AddOptionsSchema>;
 
+/** POST /plan/nights/:date/swap: the other night to trade plans with. */
+export const SwapNightsSchema = z.object({
+  with: CalendarDateSchema.describe('The other night, as YYYY-MM-DD'),
+});
+export type SwapNights = z.infer<typeof SwapNightsSchema>;
+
+/** Both nights after a swap: the one asked about first. */
+export const SwapNightsResultSchema = z.object({ nights: NightSchema.array() });
+export type SwapNightsResult = z.infer<typeof SwapNightsResultSchema>;
+
 export const VoteSchema = z.object({
   vote: z
     .enum(['yum', 'meh', 'yuck', 'none'])

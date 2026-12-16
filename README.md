@@ -8,6 +8,9 @@ options you're deciding between, and your meal library with photos.
 
 - **The week** is the home page: one dinner per night (a meal, a note like "eating out", or
   both). Weeks start on Monday by default (changeable on the Household page).
+- **Moving nights:** **Move** on a night moves its plan (dinner, note, times and options with
+  their votes) to another night of the week; if that night has a plan too, the two swap. In
+  chat, `swap_nights`.
 - **Options and votes:** either of you can propose several meals for a night; each of you gives
   each option a face: 😋 yum, 😐 meh or 🤢 yuck. Options are listed most wanted first
   (fewest yucks, then most yums), and **Pick** makes one the night's dinner. The other options
