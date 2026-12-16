@@ -32,7 +32,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Sam said yuck; I haven't voted. */
+/** Sam said a later date; I haven't voted. */
 export const NotVoted: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -41,26 +41,27 @@ export const NotVoted: Story = {
       'href',
       `/meals/${disliked.meal.id}`,
     );
-    await expect(canvas.getByRole('img', { name: 'yuck' })).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Meh for Mushroom risotto' }));
-    await expect(args.onVote).toHaveBeenCalledWith('meh');
+    await expect(canvas.getByRole('img', { name: 'later date' })).toBeInTheDocument();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Thinking about it for Mushroom risotto' }),
+    );
+    await expect(args.onVote).toHaveBeenCalledWith('maybe');
     await userEvent.click(canvas.getByRole('button', { name: 'Remove option Mushroom risotto' }));
     await expect(args.onRemove).toHaveBeenCalled();
   },
 };
 
-/** Sam and I both said yum. */
-export const VotedYum: Story = { args: { option: liked } };
+/** Sam and I both said yay. */
+export const VotedYay: Story = { args: { option: liked } };
 
-/** I said meh. */
-export const VotedMeh: Story = {
+/** I'm thinking about it. */
+export const VotedThinking: Story = {
   args: { option: fine },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Meh for Thai green curry' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(
+      canvas.getByRole('button', { name: 'Thinking about it for Thai green curry' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   },
 };
 

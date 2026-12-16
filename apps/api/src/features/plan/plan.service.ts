@@ -24,20 +24,24 @@ import { HttpError, notFound } from '../../lib/http-error.ts';
 import type { HouseholdContext, HouseholdService } from '../household/household.service.ts';
 import type { MealsService } from '../meals/meals.service.ts';
 
-/** A stored vote: "yum", "meh" or "yuck" (votes from before the faces were "up" or "down"). */
+/**
+ * A stored vote: "yay", "maybe" or "later". Older votes were thumbs ("up", "down"), then
+ * faces ("yum", "meh", "yuck"), and read as their nearest today.
+ */
 function toVoteValue(value: string): VoteValue {
-  if (value === 'meh') return 'meh';
-  return value === 'down' || value === 'yuck' ? 'yuck' : 'yum';
+  if (value === 'maybe' || value === 'meh') return 'maybe';
+  if (value === 'later' || value === 'yuck' || value === 'down') return 'later';
+  return 'yay';
 }
 
 /**
- * Options in the order the household wants them: fewest yucks first (one yuck sinks a meal
- * below the ones nobody minds), then most yums, then the order they were proposed.
+ * Options in the order the household wants them: fewest "later" first (one sinks a meal
+ * below the ones nobody minds), then most "yay", then the order they were proposed.
  */
 function byPreference(a: DinnerOption, b: DinnerOption): number {
   const count = (option: DinnerOption, value: VoteValue) =>
     option.votes.filter((v) => v.value === value).length;
-  return count(a, 'yuck') - count(b, 'yuck') || count(b, 'yum') - count(a, 'yum');
+  return count(a, 'later') - count(b, 'later') || count(b, 'yay') - count(a, 'yay');
 }
 
 /**
