@@ -23,6 +23,7 @@ const meta = {
     onPlan: fn(),
     onAddOptions: fn(),
     onShuffle: fn(),
+    onMove: fn(),
     onClearDinner: fn(),
     onVote: fn(),
     onChoose: fn(),
@@ -279,5 +280,24 @@ export const NotCookedYet: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: /how long/i })).not.toBeInTheDocument();
+  },
+};
+
+/** A night with a plan can move it to another night; an empty one has nothing to move. */
+export const Move: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Move Tuesday’s plan to another night' }),
+    );
+    await expect(args.onMove).toHaveBeenCalled();
+  },
+};
+
+export const NothingToMove: Story = {
+  args: { night: EMPTY_NIGHT },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
   },
 };

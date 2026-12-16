@@ -27,6 +27,42 @@ test.describe('week plan', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'This week' })).toBeVisible();
   });
 
+  test('moves a plan to another night, swapping when that night has one', async ({
+    page,
+    api,
+    capture,
+  }) => {
+    const week = await currentWeek(api);
+    const [monday, tuesday] = week.nights.map((n) => n.date);
+    const tacos = await createMeal(api, unique('Tacos'));
+    const curry = await createMeal(api, unique('Curry'));
+    await api.put(`/plan/nights/${monday}/dinner`, { data: { mealId: tacos.id } });
+    await api.put(`/plan/nights/${tuesday}/dinner`, { data: { mealId: curry.id } });
+
+    await page.goto('/');
+    const mondayCard = page.getByRole('region', { name: 'Monday' });
+    const tuesdayCard = page.getByRole('region', { name: 'Tuesday' });
+    await mondayCard.getByRole('button', { name: 'Move Monday’s plan to another night' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Move Monday’s plan' });
+    await expect(dialog.getByRole('button', { name: /^Tuesday.*Swap$/ })).toContainText(curry.name);
+    await capture('move-night');
+    await dialog.getByRole('button', { name: /^Tuesday/ }).click();
+    await expect(dialog).toBeHidden();
+    await expect(mondayCard.getByRole('link', { name: curry.name })).toBeVisible();
+    await expect(tuesdayCard.getByRole('link', { name: tacos.name })).toBeVisible();
+
+    // Moving to an empty night leaves the first one empty.
+    await tuesdayCard.getByRole('button', { name: /^Move Tuesday’s plan/ }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Saturday.*Move here$/ })
+      .click();
+    await expect(tuesdayCard.getByText('Nothing planned yet')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Saturday' }).getByRole('link', { name: tacos.name }),
+    ).toBeVisible();
+  });
+
   test('plans a night with just a note, and clears it', async ({ page }) => {
     await page.goto('/');
     const night = page.getByRole('region', { name: 'Friday' });

@@ -1,7 +1,16 @@
 import type { HouseholdMember, Night, Suggestion, VoteValue } from '@app/shared';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { ListPlus, NotebookPen, Shuffle, Sparkles, Timer, UtensilsCrossed, X } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ListPlus,
+  NotebookPen,
+  Shuffle,
+  Sparkles,
+  Timer,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { MealThumb } from '@/features/meals/meal-thumb';
@@ -13,6 +22,8 @@ export interface NightActions {
   onPlan: () => void;
   onAddOptions: () => void;
   onShuffle: () => void;
+  /** Moves this night's plan to another night (swapping if that one has a plan too). */
+  onMove: () => void;
   onClearDinner: () => void;
   onVote: (optionId: number, vote: VoteValue | 'none') => void;
   onChoose: (optionId: number) => void;
@@ -47,6 +58,7 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
   const isPast = night.date < today;
   const dinner = night.dinner;
   const headingId = `night-${night.date}`;
+  const hasPlan = dinner !== null || night.options.length > 0;
   const [loggingTime, setLoggingTime] = useState(false);
   // Once the night has come, how long the meal took can be logged.
   const canLogTime = Boolean(dinner?.meal) && night.date <= today;
@@ -72,17 +84,33 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
               Tonight
             </span>
           ) : null}
-          {dinner ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground -my-1 -mr-2 ml-auto size-8 self-center @3xl:hidden"
-              title="Clear"
-              aria-label={`Clear ${weekdayName(night.date)}’s dinner`}
-              onClick={actions.onClearDinner}
-            >
-              <X />
-            </Button>
+          {/* On a stacked card (phones), moving and clearing are icons in the top-right
+              corner; in a desktop row they're labelled among the other actions. */}
+          {hasPlan ? (
+            <span className="-my-1 -mr-2 ml-auto flex self-center @3xl:hidden">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground size-8"
+                title="Move to another night"
+                aria-label={`Move ${weekdayName(night.date)}’s plan to another night`}
+                onClick={actions.onMove}
+              >
+                <ArrowLeftRight />
+              </Button>
+              {dinner ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground size-8"
+                  title="Clear"
+                  aria-label={`Clear ${weekdayName(night.date)}’s dinner`}
+                  onClick={actions.onClearDinner}
+                >
+                  <X />
+                </Button>
+              ) : null}
+            </span>
           ) : null}
         </header>
 
@@ -299,6 +327,19 @@ export function NightCard({ night, today, me, members, suggestion, ...actions }:
             <Sparkles />
             <span className="hidden @xs:inline">Shuffle</span>
           </Button>
+          {hasPlan ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="hidden @3xl:inline-flex"
+              onClick={actions.onMove}
+              title="Move to another night"
+              aria-label={`Move ${weekdayName(night.date)}’s plan to another night`}
+            >
+              <ArrowLeftRight />
+              Move
+            </Button>
+          ) : null}
           {dinner ? (
             <Button
               variant="ghost"

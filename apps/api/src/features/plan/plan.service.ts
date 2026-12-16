@@ -49,6 +49,9 @@ function byPreference(a: DinnerOption, b: DinnerOption): number {
  * and members' votes on them. Every method takes the acting user's ID and only touches their
  * household's plan.
  */
+/** A date no household plans for: one night's rows wait here during a swap. */
+const PARKING_DATE = '1000-01-01';
+
 /**
  * The new speed and minutes for one part of a dinner's time, or undefined to leave it.
  * Exact minutes set the speed (unless one is given too); a speed on its own keeps exact
@@ -264,6 +267,38 @@ export function createPlanService(db: Db, households: HouseholdService, meals: M
       });
       Sentry.metrics.count('plan.times_logged', 1);
       return night(household, date);
+    },
+
+    /**
+     * Trades two nights' plans: each night's dinner (meal, note and logged times) and its
+     * options with their votes move to the other night. An empty night simply receives the
+     * other's plan. One transaction, so nothing is half-swapped if it fails.
+     */
+    async swapNights(userId: string, date: string, other: string): Promise<Night[]> {
+      if (date === other) {
+        throw new HttpError(400, 'same_night', 'Choose a different night to swap with');
+      }
+      const household = await households.context(userId);
+      await db.transaction(async (tx) => {
+        const { Dinner, DinnerOption } = tx.orm.public;
+        // One dinner per night and one option per meal per night: park the first night's
+        // rows on a date no plan uses while the second night's move over.
+        const parked = PARKING_DATE;
+        for (const [from, to] of [
+          [date, parked],
+          [other, date],
+          [parked, other],
+        ] as const) {
+          await Dinner.where({ householdId: household.id, date: from })
+            .select('id')
+            .updateAll({ date: to });
+          await DinnerOption.where({ householdId: household.id, date: from })
+            .select('id')
+            .updateAll({ date: to });
+        }
+      });
+      Sentry.metrics.count('plan.nights_swapped', 1);
+      return [await night(household, date), await night(household, other)];
     },
 
     async clearDinner(userId: string, date: string): Promise<Night> {

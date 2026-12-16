@@ -3,6 +3,7 @@ import {
   AddOptionsSchema,
   DateParamsSchema,
   LogDinnerTimesSchema,
+  SwapNightsSchema,
   OptionIdParamsSchema,
   SetDinnerSchema,
   ShuffleWeekSchema,
@@ -39,6 +40,12 @@ export function planRouter(plan: PlanService): Router {
     const { date } = validate(DateParamsSchema, req.params);
     const input = validate(SetDinnerSchema, req.body);
     res.json(await plan.setDinner(currentUserId(req), date, input));
+  });
+
+  router.post('/nights/:date/swap', async (req, res) => {
+    const { date } = validate(DateParamsSchema, req.params);
+    const input = validate(SwapNightsSchema, req.body);
+    res.json({ nights: await plan.swapNights(currentUserId(req), date, input.with) });
   });
 
   router.delete('/nights/:date/dinner', async (req, res) => {

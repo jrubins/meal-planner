@@ -28,6 +28,11 @@ export function createDb(url: string, options: CreateDbOptions = {}) {
   const client = postgres({ contract, pg: pool });
   return {
     orm: client.orm,
+    /**
+     * Runs `fn` in one transaction: its `tx.orm` queries commit together when it returns,
+     * and all roll back if it throws.
+     */
+    transaction: client.transaction.bind(client),
     /** True when the database answers a trivial query. */
     async ping(): Promise<boolean> {
       try {
